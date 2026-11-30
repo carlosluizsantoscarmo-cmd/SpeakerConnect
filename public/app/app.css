@@ -127,7 +127,7 @@ nav.bottom a.on .ic{color:var(--brand)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 
 /* ---------- celular: itens que só aparecem no computador ---------- */
-.side-brand,.side-foot{display:none}
+nav.bottom .side-brand,.side-brand,.side-foot{display:none}
 
 /* ---------- computador: menu na lateral e conteúdo na largura da tela ---------- */
 @media (min-width:900px){
@@ -136,7 +136,7 @@ nav.bottom a.on .ic{color:var(--brand)}
   #app.noNav{padding:0}
   nav.bottom{top:0;right:auto;bottom:0;width:248px}
   nav.bottom .in{max-width:none;height:100%;flex-direction:column;align-items:stretch;gap:4px;padding:22px 16px;background:var(--stage);border:0}
-  .side-brand{display:block;flex:none !important;color:#fff !important;text-decoration:none;padding:6px 12px 22px}
+  nav.bottom .side-brand{display:block;flex:none !important;color:#fff !important;text-decoration:none;padding:6px 12px 22px}
   .side-brand .logo{font-size:20px}
   nav.bottom a:not(.side-brand){flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:15.5px;color:#C9C8EC;border-radius:12px}
   nav.bottom a:not(.side-brand):hover{background:rgba(255,255,255,.07);color:#fff}
