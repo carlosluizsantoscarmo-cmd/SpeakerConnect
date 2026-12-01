@@ -363,6 +363,8 @@ section[id]{scroll-margin-top:170px}
 .hero-rec{margin:14px 0 0;font-weight:600;color:#D6D5F0}.hero-rec a{color:var(--spot)}
 
 /* vídeo de apresentação */
+.how-video{margin:40px auto 0;max-width:880px;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:#000;box-shadow:0 24px 60px rgba(27,26,75,.18)}
+.how-video iframe{width:100%;height:100%;border:0;display:block}
 .reel .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
 .reel .eyebrow{font:700 13px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--brand);margin-bottom:12px}
 .reel-copy p{color:var(--mut);margin-top:16px;max-width:52ch}
