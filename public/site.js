@@ -438,6 +438,8 @@
   }
   function leadForm() {
     var f = $("#lead-form");
+    // fora da página inicial (ex.: /cindes) os temas não vêm do catálogo: busca aqui
+    if (f && !$("#grid") && sb) sb.from("categories").select("name").eq("active", true).order("sort").then(function (r) { leadThemes((r.data || []).map(function (c) { return c.name; })); });
     if (f) {
       var F = f.elements;
       F.event_date.min = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });

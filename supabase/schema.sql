@@ -926,6 +926,10 @@ create table if not exists public.leads (
   notes       text check (char_length(notes) <= 2000),
   updated_at  timestamptz not null default now()
 );
+-- pedidos vindos das páginas de entidades parceiras (ex.: /cindes)
+alter table public.leads add column if not exists partner text;
+alter table public.leads drop constraint if exists leads_partner_chk;
+alter table public.leads add constraint leads_partner_chk check (partner is null or partner in ('cindes','cdl'));
 create index if not exists leads_created_idx on public.leads (created_at desc);
 create index if not exists leads_ip_idx on public.leads (ip_hash, created_at desc);
 alter table public.leads enable row level security;

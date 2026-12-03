@@ -1166,6 +1166,8 @@ export async function balanceReminders(env, now = Date.now()) {
 }
 
 // ---------- POST /api/indicacao: "Nós indicamos" (formulário público do site) ----------
+// Entidades parceiras: pedidos vindos da página exclusiva (ex.: /cindes) chegam marcados
+export const PARTNERS = { cindes: "Associado CINDES", cdl: "Associado CDL" };
 const EMAIL_OK = /^[^\s@<>(),;:"]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/i;
 export function cleanLead(b, today = todaySP()) {
   const t = (k, n) => line(b && b[k], n).trim();
@@ -1177,6 +1179,7 @@ export function cleanLead(b, today = todaySP()) {
     audience: Number.isInteger(Number(b && b.audience)) && Number(b.audience) > 0 && Number(b.audience) <= 100000 ? Number(b.audience) : null,
     event_date: /^\d{4}-\d{2}-\d{2}$/.test(String((b && b.event_date) || "")) && !isNaN(Date.parse(b.event_date)) ? b.event_date : null,
     kind: b && b.kind === "entidade" ? "entidade" : "indicacao", role: t("role", 120) || null,
+    partner: b && Object.hasOwn(PARTNERS, b.partner) ? b.partner : null,
   };
   if (lead.kind === "entidade") { lead.theme = lead.theme || "Parceria com entidade"; lead.event_date = null; lead.format = null; lead.budget = null; }
   if (lead.event_date && lead.event_date < today) return { error: "A data do evento já passou." };
@@ -1230,13 +1233,15 @@ async function indicacaoPost({ request, env, ctx }) {
             `Enquanto isso, conheça os palestrantes em ${site}/#palestrantes\n\nEquipe ${BRAND}` }));
     return json(200, { ok: true, id });
   }
-  later(ctx, sendMail(env, { to: env.NOTIFY_EMAIL, replyTo: lead.email, subject: `Pedido de indicação: ${line(lead.theme, 60)} - ${line(lead.company, 60)}`,
-    text: `Nome: ${lead.name}\nEmpresa: ${lead.company}\nE-mail: ${lead.email}\nWhatsApp: ${lead.phone || "-"}\n\nTema: ${lead.theme}\nData: ${quando}\n` +
+  const tag = lead.partner ? PARTNERS[lead.partner] : "";
+  later(ctx, sendMail(env, { to: env.NOTIFY_EMAIL, replyTo: lead.email, subject: `${tag ? "[" + tag + "] " : ""}Pedido de indicação: ${line(lead.theme, 60)} - ${line(lead.company, 60)}`,
+    text: (tag ? `${tag}: aplicar o desconto exclusivo na proposta.\n\n` : "") + `Nome: ${lead.name}\nEmpresa: ${lead.company}\nE-mail: ${lead.email}\nWhatsApp: ${lead.phone || "-"}\n\nTema: ${lead.theme}\nData: ${quando}\n` +
           `Formato: ${fmt}\nLocal: ${lead.place || "-"}\nPúblico: ${lead.audience ? lead.audience + " pessoas" : "-"}\nOrçamento: ${lead.budget || "-"}\n\n` +
           `Detalhes:\n${lead.message || "-"}\n\nResponda este e-mail para falar direto com a pessoa. Veja todos em ${site}/equipe/ > Indicações.` }));
   later(ctx, sendMail(env, { to: lead.email, replyTo: env.NOTIFY_EMAIL, subject: `Recebemos seu pedido de indicação - ${BRAND}`,
     text: `Olá, ${first(lead.name)}!\n\nRecebemos seu pedido de indicação de palestrante sobre "${lead.theme}"` + (lead.event_date ? ` para ${quando}` : "") + `.\n` +
           `Nossa equipe vai analisar e enviar sugestões de palestrantes em até 1 dia útil, por e-mail` + (lead.phone ? " ou WhatsApp" : "") + `.\n\n` +
+          (tag ? `Como ${tag.replace("Associado", "associado")}, você tem desconto exclusivo: ele já vem aplicado na proposta.\n\n` : "") +
           `Enquanto isso, você pode ver os perfis em ${site}/#palestrantes\n\nSe quiser complementar alguma informação, é só responder este e-mail.\n\nEquipe ${BRAND}` }));
   return json(200, { ok: true, id });
 }

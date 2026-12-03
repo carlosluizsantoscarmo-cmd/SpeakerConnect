@@ -381,6 +381,8 @@ test("indicação: valida, grava, avisa a equipe e confirma para a empresa", asy
 
 test("indicação: campos obrigatórios e data no passado", () => {
   assert.match(cleanLead({ company: "X Ltda", email: "a@b.co", theme: "x" }).error, /nome/);
+  assert.equal(cleanLead({ name: "Ana", company: "X Ltda", email: "a@b.co", theme: "x", partner: "cindes" }).lead.partner, "cindes");
+  assert.equal(cleanLead({ name: "Ana", company: "X Ltda", email: "a@b.co", theme: "x", partner: "hack" }).lead.partner, null);
   assert.match(cleanLead({ name: "Ana", company: "X Ltda", email: "a@", theme: "x" }).error, /e-mail/);
   assert.match(cleanLead({ name: "Ana", company: "X Ltda", email: "a@b.co" }).error, /tema/);
   assert.match(cleanLead({ name: "Ana", company: "X Ltda", email: "a@b.co", theme: "x", event_date: "2020-01-01" }, "2026-11-19").error, /passou/);
