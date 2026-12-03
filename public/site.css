@@ -160,9 +160,9 @@ footer{background:var(--stage);color:#C9C8EC;padding:48px 0 36px;font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:24px 48px;justify-content:space-between}
 footer a{color:#fff}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}
-footer .assoc{display:inline-flex;align-items:center;gap:12px;margin-top:18px;padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;text-decoration:none}
-footer .assoc span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#C9C8EC}
-footer .assoc img{height:28px;width:auto;display:block}
+footer .assoc,.hero-assoc{display:inline-flex;align-items:center;gap:12px;margin-top:18px;padding:10px 14px;border:1px solid rgba(255,255,255,.14);border-radius:12px;text-decoration:none}
+footer .assoc span,.hero-assoc span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#C9C8EC}
+footer .assoc img,.hero-assoc img{height:28px;width:auto;display:block}
 footer .social{display:flex;gap:12px;margin:14px 0 12px}
 footer .social a{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;transition:background .15s}
 footer .social a:hover,footer .social a:focus-visible{background:rgba(255,255,255,.18)}
@@ -420,3 +420,5 @@ section[id]{scroll-margin-top:170px}
 .cal-t a:hover{border-color:var(--brand)}
 .cal-sp{font-size:14.5px;color:var(--mut);margin:12px 0 0!important}
 .cal-sp a{color:var(--brand);font-weight:600}
+
+.hero-assoc{margin-top:22px;background:rgba(255,255,255,.06);backdrop-filter:blur(4px)}.hero-assoc img{height:32px}
