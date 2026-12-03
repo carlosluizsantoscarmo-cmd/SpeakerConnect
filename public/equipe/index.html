@@ -145,6 +145,13 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     r.label = q.status === "done" ? "Realizado" : q.deposit_cents ? "Quitado" : "Pago"; r.cls = "ok"; return r;
   }
   function feePct() { var n = Number(C.cancelFeePct); return n > 0 && n < 100 ? n : 10; }
+  function latePct() { var n = Number(C.lateCancelPct); return n > 0 && n < 100 ? n : 50; }
+  // Cancelamento pela empresa com 7 dias ou menos: o palestrante fica com latePct()% do total (o sinal pago conta).
+  function lateBack(x) {
+    var q = data.quotes.filter(function (y) { return y.id === x.quote_id; })[0], total = (q && q.amount_cents) || x.amount_cents;
+    var keep = Math.round(total * latePct() / 100) - (x.stage === "balance" ? ((q && q.deposit_cents) || 0) : 0);
+    return Math.max(0, x.amount_cents - Math.max(0, keep));
+  }
   function verified(s) { return !!(s.verified_until && (s.verified_until === "infinity" || new Date(s.verified_until) > new Date())); }
   function api(path, body) {
     return sb.auth.getSession().then(function (r) {
@@ -473,10 +480,11 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         '<td><span class="pill ' + st[1] + '">' + st[0] + "</span></td><td>" +
         (x.kind === "quote" && x.status === "paid" ? (x.split ? '<span class="pill ok">Automático</span>' : x.payout_done_at ? '<span class="pill ok">Feito ' + d(x.payout_done_at) + '</span>' : '<button class="ok" data-pay="' + x.id + '" style="padding:6px 12px;font-size:13px">Marcar repasse feito</button>') : "—") +
         (x.status === "paid" && x.mp_payment_id && !x.refunded_at ? '<div class="acts" style="margin-top:6px"><button class="bad" data-refund="' + x.id + '" style="padding:5px 10px;font-size:12.5px">Devolver</button>' +
-          (x.stage === "deposit" ? '<button class="bad" data-refund="' + x.id + '" data-fee="1" style="padding:5px 10px;font-size:12.5px">Devolver −' + feePct() + "%</button>" : "") + "</div>" : "") +
+          (x.stage === "deposit" ? '<button class="bad" data-refund="' + x.id + '" data-fee="1" style="padding:5px 10px;font-size:12.5px">Devolver −' + feePct() + "%</button>" : "") +
+          (x.kind === "quote" && x.stage !== "deposit" && lateBack(x) > 0 ? '<button class="bad" data-refund="' + x.id + '" data-late="1" style="padding:5px 10px;font-size:12.5px">Cancelado ≤7 dias</button>' : "") + "</div>" : "") +
         "</td></tr>";
     }).join("") + "</tbody></table></div>" +
-      '<p style="color:var(--mut);font-size:13.5px;margin-top:12px">Contratações caem direto na conta Mercado Pago do palestrante (Split); a comissão cai na conta da plataforma. Eventos a mais de 7 dias: sinal de 30% na confirmação e saldo até 7 dias antes, com lembretes automáticos à empresa. "Devolver" faz o reembolso integral; "Devolver −' + feePct() + '%" devolve o sinal menos a taxa de cancelamento (empresa cancelou com mais de 30 dias), que fica com o palestrante.</p>';
+      '<p style="color:var(--mut);font-size:13.5px;margin-top:12px">Contratações caem direto na conta Mercado Pago do palestrante (Split); a comissão cai na conta da plataforma. Eventos a mais de 7 dias: sinal de 30% na confirmação e saldo até 7 dias antes, com lembretes automáticos à empresa. "Devolver" faz o reembolso integral; "Devolver −' + feePct() + '%" devolve o sinal menos a taxa de cancelamento (empresa cancelou com mais de 30 dias), que fica com o palestrante. "Cancelado ≤7 dias" (empresa cancelou com 7 dias ou menos, ou o saldo/pagamento integral) devolve só o que passa de ' + latePct() + '% do valor total da palestra, que fica com o palestrante. Não comparecimento da empresa: não devolva nada.</p>';
     main.innerHTML = html;
     main.querySelectorAll("[data-pay]").forEach(function (b) {
       b.onclick = function () {
@@ -490,16 +498,17 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     });
     main.querySelectorAll("[data-refund]").forEach(function (b) {
       b.onclick = function () {
-        var x = data.payments.filter(function (y) { return y.id === b.getAttribute("data-refund"); })[0], fee = !!b.getAttribute("data-fee");
-        var back = fee ? x.amount_cents - Math.round(x.amount_cents * feePct() / 100) : x.amount_cents;
+        var x = data.payments.filter(function (y) { return y.id === b.getAttribute("data-refund"); })[0], fee = !!b.getAttribute("data-fee"), late = !!b.getAttribute("data-late");
+        var back = fee ? x.amount_cents - Math.round(x.amount_cents * feePct() / 100) : late ? lateBack(x) : x.amount_cents;
         var txt = x.kind !== "quote" ? "Devolve " + brl(x.amount_cents) + " ao palestrante e tira o selo."
+          : late ? "Empresa cancelou com 7 dias ou menos. Devolve " + brl(back) + " à empresa e cancela o pedido. O palestrante fica com " + latePct() + "% do valor total da palestra (sinal incluído)."
           : fee ? "Devolve " + brl(back) + " à empresa e cancela o pedido. A taxa de " + brl(x.amount_cents - back) + " (" + feePct() + "% do sinal) fica com o palestrante."
           : x.stage === "balance" ? "Devolve o saldo de " + brl(x.amount_cents) + " à empresa. O pedido volta a ficar com saldo em aberto; para cancelar a palestra, devolva também o sinal."
           : "Devolve " + brl(x.amount_cents) + " à empresa pelo Mercado Pago e cancela o pedido. O valor sai da conta do palestrante e a comissão volta junto.";
-        ask(fee ? "Devolver com taxa de cancelamento?" : "Devolver o pagamento?", txt, null, "Devolver").then(function (t) {
+        ask(fee || late ? "Devolver com taxa de cancelamento?" : "Devolver o pagamento?", txt, null, "Devolver").then(function (t) {
           if (t === null) return;
           b.disabled = true;
-          api("/api/reembolso", { payment_id: x.id, fee: fee }).then(function () { toast("Pagamento devolvido."); refresh(); })
+          api("/api/reembolso", { payment_id: x.id, fee: fee, late: late }).then(function () { toast("Pagamento devolvido."); refresh(); })
             .catch(function (err) { b.disabled = false; toast(err.message); });
         });
       };

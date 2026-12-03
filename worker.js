@@ -283,6 +283,8 @@ const numEnv = (v, d, max) => { const n = Number(v); return Number.isFinite(n) &
 export const depositPct = (env) => numEnv(env.DEPOSIT_PCT, 30, 100);
 export const balanceDays = (env) => Math.round(numEnv(env.BALANCE_DAYS_BEFORE, 7, 60));
 export const cancelFeePct = (env) => numEnv(env.CANCEL_FEE_PCT, 10, 100);
+export const archiveYears = (env) => numEnv(env.ARCHIVE_YEARS, 5, 50);
+export const lateCancelPct = (env) => numEnv(env.LATE_CANCEL_PCT, 50, 100);
 
 // O que a empresa paga agora por este pedido: { stage: "full"|"deposit"|"balance", cents, due? } ou null.
 export function chargePlan(env, q, now = Date.now()) {
@@ -730,14 +732,27 @@ async function reembolsoPost({ request, env }) {
   const pay = await one(env, `/rest/v1/payments?id=eq.${b.payment_id}&select=*`);
   if (!pay || !pay.mp_payment_id) return json(404, { error: "Pagamento não encontrado." });
   if (pay.status !== "paid" || pay.refunded_at) return json(400, { error: "Só pagamentos confirmados podem ser devolvidos." });
-  // Taxa de cancelamento (empresa cancelou com antecedência): devolve o sinal menos CANCEL_FEE_PCT%, que fica com o palestrante.
+  // Taxa de cancelamento (empresa cancelou com mais de 30 dias): devolve o sinal menos CANCEL_FEE_PCT%, que fica com o palestrante.
   const withFee = !!b.fee && pay.kind === "quote" && pay.stage === "deposit";
-  const refund = withFee ? pay.amount_cents - Math.round((pay.amount_cents * cancelFeePct(env)) / 100) : pay.amount_cents;
+  // Empresa cancelou com 7 dias ou menos: o palestrante fica com LATE_CANCEL_PCT% do valor total da palestra
+  // (o sinal já pago conta para isso). Vale para o pagamento do saldo ou para o pagamento integral.
+  const late = !!b.late && pay.kind === "quote" && (pay.stage === "balance" || pay.stage === "full" || !pay.stage);
+  if (b.late && !late) return json(400, { error: "A devolução de cancelamento tardio vale só para o saldo ou o pagamento integral." });
+  let refund = pay.amount_cents;
+  if (withFee) refund = pay.amount_cents - Math.round((pay.amount_cents * cancelFeePct(env)) / 100);
+  if (late) {
+    const q = pay.quote_id ? await one(env, `/rest/v1/quotes?id=eq.${pay.quote_id}&select=amount_cents,deposit_cents`) : null;
+    const total = (q && q.amount_cents) || pay.amount_cents;
+    const keep = Math.round((total * lateCancelPct(env)) / 100) - (pay.stage === "balance" ? (q && q.deposit_cents) || 0 : 0);
+    refund = Math.max(0, pay.amount_cents - Math.max(0, keep));
+    if (refund < 1) return json(400, { error: "Não há valor a devolver: o sinal já cobre a parte que fica com o palestrante." });
+  }
+  const partial = refund !== pay.amount_cents;
   const token = await tokenForPayment(env, pay);
   if (!token) return json(409, { error: "A conta do palestrante não está mais conectada. Faça a devolução pelo painel do Mercado Pago." });
   const r = await fetch(`${MP_API}/v1/payments/${encodeURIComponent(pay.mp_payment_id)}/refunds`, {
-    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "X-Idempotency-Key": "sc-refund-" + pay.id + (withFee ? "-taxa" : "") },
-    body: withFee ? JSON.stringify({ amount: refund / 100 }) : "{}",
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", "X-Idempotency-Key": "sc-refund-" + pay.id + (withFee ? "-taxa" : late ? "-tardio" : "") },
+    body: partial ? JSON.stringify({ amount: refund / 100 }) : "{}",
   });
   if (!r.ok) {
     const d = await r.json().catch(() => ({}));
@@ -745,7 +760,7 @@ async function reembolsoPost({ request, env }) {
     return json(502, { error: "O Mercado Pago recusou a devolução" + (d && d.message ? ": " + line(d.message, 120) : ".") });
   }
   await sb(env, `/rest/v1/payments?id=eq.${pay.id}`, { method: "PATCH", body: { status: "refunded", refunded_at: new Date().toISOString(), refunded_cents: refund } });
-  if (pay.kind === "quote" && pay.quote_id) await sb(env, `/rest/v1/quotes?id=eq.${pay.quote_id}`, { method: "PATCH", body: pay.stage === "balance" ? { balance_paid_at: null } : { status: "cancelled" } });
+  if (pay.kind === "quote" && pay.quote_id) await sb(env, `/rest/v1/quotes?id=eq.${pay.quote_id}`, { method: "PATCH", body: pay.stage === "balance" && !late ? { balance_paid_at: null } : { status: "cancelled" } });
   if (pay.kind === "verified" && pay.speaker_id) await sb(env, `/rest/v1/speakers?id=eq.${pay.speaker_id}`, { method: "PATCH", body: { verified_until: null } });
   return json(200, { ok: true, refunded_cents: refund });
 }
@@ -759,10 +774,28 @@ async function contaDelete({ request, env }) {
   if (me.profile.role === "admin") return json(400, { error: "Contas da equipe são removidas pelo Supabase." });
   const open = await sb(env, `/rest/v1/quotes?or=(company_id.eq.${me.id},speaker_id.eq.${me.id})&status=eq.paid&select=id`);
   if (Array.isArray(open) && open.length) return json(400, { error: "Você tem uma palestra paga ainda não realizada. Fale com a equipe para encerrar a conta." });
-  // LGPD: o documento de identidade sai junto com a conta.
-  try {
-    const doc = await one(env, `/rest/v1/speaker_documents?speaker_id=eq.${me.id}&select=front_path,back_path`);
-    const paths = doc ? [doc.front_path, doc.back_path].filter(Boolean) : [];
+  // Conta que teve pedidos de orçamento: antes de apagar, guarda identificação, pedidos e mensagens em
+  // deleted_accounts por ARCHIVE_YEARS anos e mantém o documento. É a prova em caso de contratação por fora,
+  // contestação ou cobrança (termo do palestrante e termos de uso; LGPD art. 16). Sem pedidos, apaga tudo.
+  const doc = await one(env, `/rest/v1/speaker_documents?speaker_id=eq.${me.id}&select=*`).catch(() => null);
+  const paths = doc ? [doc.front_path, doc.back_path].filter(Boolean) : [];
+  const quotes = await sb(env, `/rest/v1/quotes?or=(company_id.eq.${me.id},speaker_id.eq.${me.id})&select=*`);
+  if (Array.isArray(quotes) && quotes.length) {
+    const ids = quotes.map((q) => q.id).join(",");
+    const [msgs, pays, speaker, company] = await Promise.all([
+      sb(env, `/rest/v1/quote_messages?quote_id=in.(${ids})&select=*&order=created_at`),
+      sb(env, `/rest/v1/payments?quote_id=in.(${ids})&select=*`),
+      one(env, `/rest/v1/speakers?id=eq.${me.id}&select=*`).catch(() => null),
+      one(env, `/rest/v1/companies?id=eq.${me.id}&select=*`).catch(() => null),
+    ]);
+    const keep = new Date(); keep.setFullYear(keep.getFullYear() + archiveYears(env));
+    const r = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/deleted_accounts", {
+      method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ user_id: me.id, role: me.profile.role, keep_until: keep.toISOString().slice(0, 10), doc_paths: paths,
+        data: { profile: me.profile, speaker, company, document: doc, quotes, messages: msgs, payments: pays } }),
+    });
+    if (!r.ok) { console.error("conta: falha ao arquivar:", r.status); return json(502, { error: "Não foi possível apagar agora. Fale com a equipe para encerrar a conta." }); }
+  } else try {
     if (paths.length) {
       await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/documentos", {
         method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json" },

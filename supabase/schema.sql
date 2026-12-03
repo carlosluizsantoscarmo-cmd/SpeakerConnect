@@ -1171,3 +1171,23 @@ revoke execute on function public.review_from_certificate(text, text, int, text)
 grant execute on function public.review_from_certificate(text, text, int, text), public.speaker_reviews_public(uuid) to anon, authenticated;
 grant execute on function public.review_quote(uuid, int, text), public.my_quote_review(uuid) to authenticated;
 revoke execute on function private.short_name(text) from public, anon, authenticated;
+
+-- ---------- registro de contas apagadas ----------
+-- Quando uma conta que teve pedidos de orçamento é apagada, o servidor guarda aqui uma cópia dos dados
+-- de identificação, dos pedidos e das mensagens, e o documento continua no armazenamento privado.
+-- Serve de prova em caso de contratação por fora da plataforma, contestação ou cobrança (LGPD, art. 16, II e III
+-- e art. 7º, VI). Só a equipe lê; ninguém escreve pelo app (o servidor usa a chave de serviço).
+create table if not exists public.deleted_accounts (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null,
+  role         text,
+  deleted_at   timestamptz not null default now(),
+  keep_until   date not null,
+  doc_paths    text[] not null default '{}',
+  data         jsonb not null
+);
+alter table public.deleted_accounts enable row level security;
+drop policy if exists deleted_accounts_admin on public.deleted_accounts;
+create policy deleted_accounts_admin on public.deleted_accounts for select using (public.is_admin());
+revoke all on public.deleted_accounts from anon, authenticated;
+grant select on public.deleted_accounts to authenticated;

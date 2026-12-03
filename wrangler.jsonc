@@ -21,6 +21,8 @@
     "DEPOSIT_PCT": "30",
     "BALANCE_DAYS_BEFORE": "7",
     "CANCEL_FEE_PCT": "10",
+    // Empresa cancela com 7 dias ou menos: % do valor total que fica com o palestrante.
+    "LATE_CANCEL_PCT": "50",
     // Selo de verificado: preço em centavos (19900 = R$ 199,00) e validade em dias (365 = anual; 0 = para sempre).
     "VERIFIED_PRICE_CENTS": "19900",
     "VERIFIED_DAYS": "365",

@@ -5,7 +5,7 @@
   "use strict";
   var C = window.SC || {};
   var app = document.getElementById("app");
-  var TERMS = "2026-11-v2", SPEAKER_TERMS = "2026-11-v4";
+  var TERMS = "2026-12-v3", SPEAKER_TERMS = "2026-12-v5";
   var sb = null, user = null, profile = null, me = null, cats = [], timer = null, installEvt = null, recovering = false, mpConn = null, myDoc = null, mySig = null, payActive = false, payTimer = null;
 
   // ---------- utilidades ----------
@@ -366,6 +366,24 @@
     ];
     return '<ul class="steps">' + items.map(function (i) { return '<li class="' + (i[0] ? "done" : "") + '"><span class="dot">' + (i[0] ? icon("check", 14) : "") + "</span>" + e(i[1]) + "</li>"; }).join("") + "</ul>";
   }
+  // Termo atualizado: quem aceitou uma versão anterior vê um aviso para aceitar a nova.
+  function termsUpdateCard() {
+    var old = profile.role === "speaker" ? myDoc && myDoc.terms_version && myDoc.terms_version !== SPEAKER_TERMS
+      : profile.role === "company" && profile.terms_version && profile.terms_version !== TERMS;
+    if (!old) return "";
+    var link = profile.role === "speaker" ? "/termo-palestrante.html" : "/termos.html", nome = profile.role === "speaker" ? "o termo do palestrante" : "os termos de uso";
+    return '<div class="card" id="tnewcard" style="border:2px solid #F5B841"><h3>Atualizamos ' + nome + '</h3><p class="muted small" style="margin:4px 0 12px">Novas regras de cancelamento, não comparecimento, condições da proposta e contratação fora da plataforma. Leia e confirme para continuar usando a plataforma normalmente.</p>' +
+      '<a class="btn slim" href="' + link + '" target="_blank">Ler as mudanças</a> <button class="btn spot slim" id="tnew">Li e aceito</button></div>';
+  }
+  function bindTerms() {
+    if (!$("tnew")) return;
+    $("tnew").onclick = function () {
+      var b = this; b.disabled = true;
+      var p = profile.role === "speaker" ? saveDoc({ terms_version: SPEAKER_TERMS })
+        : sb.from("profiles").update({ terms_version: TERMS, terms_accepted_at: new Date().toISOString() }).eq("id", user.id).then(function (r) { if (r.error) throw r.error; profile.terms_version = TERMS; });
+      p.then(function () { toast("Obrigado! Termo aceito."); var c = $("tnewcard"); if (c) c.remove(); }).catch(function (x) { b.disabled = false; toast(friendly(x)); });
+    };
+  }
   function speakerStatusCard() {
     var s = me || {};
     if (s.status === "approved") {
@@ -524,7 +542,7 @@
     Promise.all([myQuotes(), loadMpConn()]).then(function (res) {
       var qs = res[0];
       var open = qs.filter(function (q) { return ["requested", "proposed", "accepted"].indexOf(q.status) > -1; });
-      var html = "";
+      var html = termsUpdateCard();
       if (profile.role === "speaker") {
         html += speakerStatusCard();
         if (me && me.status !== "draft" && me.status !== "rejected") html += mpCard();
@@ -541,7 +559,7 @@
       }
       html += supportCard();
       shell(html, "home", head);
-      bindSelo(); bindMp();
+      bindSelo(); bindMp(); bindTerms();
       offerPasskey();
     }).catch(function (err) { shell('<div class="err">' + e(friendly(err)) + "</div>", "home", head); });
   }
@@ -961,7 +979,7 @@
       '<label for="dt">Tipo de documento</label><select id="dt">' + types.map(function (t) { return "<option" + (d.doc_type === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select>" +
       fileRow("front", "Frente (ou PDF da CNH digital)", d.front_path) + fileRow("back", "Verso", d.back_path) +
       (d.sent_at ? '<p class="hint">Enviado em ' + e(new Date(d.sent_at).toLocaleDateString("pt-BR")) + ".</p>" : "") +
-      '<label class="check"><input type="checkbox" id="tsp"' + (d.terms_version ? " checked" : "") + '><span>Li e aceito o <a href="/termo-palestrante.html" target="_blank">termo do palestrante</a>.' + (d.terms_at ? ' <span class="muted">(aceito em ' + e(new Date(d.terms_at).toLocaleDateString("pt-BR")) + ")</span>" : "") + "</span></label></div>";
+      '<label class="check"><input type="checkbox" id="tsp"' + (d.terms_version === SPEAKER_TERMS ? " checked" : "") + '><span>Li e aceito o <a href="/termo-palestrante.html" target="_blank">termo do palestrante</a>.' + (d.terms_version && d.terms_version !== SPEAKER_TERMS ? ' <b style="color:#B42318">O termo foi atualizado: marque de novo para aceitar a nova versão.</b>' : d.terms_at ? ' <span class="muted">(aceito em ' + e(new Date(d.terms_at).toLocaleDateString("pt-BR")) + ")</span>" : "") + "</span></label></div>";
   }
   function saveDoc(patch) {
     var row = Object.assign({ speaker_id: user.id, doc_type: (myDoc && myDoc.doc_type) || val("dt") || "RG" }, patch);

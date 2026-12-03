@@ -16,10 +16,11 @@ window.SC = {
   // A Secret Key NÃO vai aqui: ela fica no Supabase (Authentication > Attack Protection).
   turnstile: "0x4AAAAAAFtBdB9QtTL-OO2z",
   commissionPct: 20,
-  // Sinal e saldo (iguais a DEPOSIT_PCT, BALANCE_DAYS_BEFORE e CANCEL_FEE_PCT no Cloudflare).
+  // Sinal e saldo (iguais a DEPOSIT_PCT, BALANCE_DAYS_BEFORE, CANCEL_FEE_PCT e LATE_CANCEL_PCT no Cloudflare).
   depositPct: 30,
   balanceDays: 7,
   cancelFeePct: 10,
+  lateCancelPct: 50,
   verifiedPrice: "R$ 199,00 por ano",
   // Cloudflare Web Analytics (visitas do site, sem cookies): o "token" do site em Analytics & Logs > Web Analytics.
   // Vazio = não mede. Se a medição automática do Cloudflare já estiver ligada, deixe vazio para não contar em dobro.

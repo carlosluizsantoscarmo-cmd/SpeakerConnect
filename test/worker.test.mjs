@@ -20,6 +20,8 @@ async function setup({ speakerStatus = "approved", quoteStatus = "accepted", mpA
                company_name: "Empresa Boa", speaker_name: "Ana Palestrante", event_date: eventDate, format: "presencial", city: "Serra", uf: "ES" }],
     quote_messages: [],
     payments: [],
+    companies: [{ id: COMPANY, name: "Empresa Boa" }],
+    deleted_accounts: [],
     speaker_mp_accounts: [],
     speaker_documents: [{ speaker_id: SPEAKER, doc_type: "CNH", front_path: SPEAKER + "/doc-frente.jpg", back_path: null }],
   };
@@ -43,6 +45,7 @@ async function setup({ speakerStatus = "approved", quoteStatus = "accepted", mpA
         if (!ids.some(([, f, x]) => String(r[f]) === x)) return false;
         continue;
       }
+      if (v.startsWith("in.(")) { if (!v.slice(4, -1).split(",").includes(String(r[k]))) return false; continue; }
       const [, val] = v.split(/^eq\./);
       if (String(r[k]) !== val) return false;
     }
@@ -272,10 +275,26 @@ test("endereços desconhecidos e páginas", async () => {
   assert.equal(await (await t.call("/")).text(), "pagina");
 });
 
-test("excluir conta do palestrante apaga também o documento", async () => {
+test("excluir conta do palestrante sem pedidos apaga também o documento", async () => {
   const t = await setup({ quoteStatus: "done" });
+  t.db.quotes.length = 0;
   assert.equal((await t.call("/api/conta", { method: "DELETE", token: "a.b.ana" })).status, 200);
   assert.deepEqual(t.deleted, [SPEAKER + "/doc-frente.jpg", SPEAKER]);
+  assert.equal(t.db.deleted_accounts.length, 0);
+});
+
+test("excluir conta com pedidos guarda o registro e mantém o documento", async () => {
+  const t = await setup({ quoteStatus: "done" });
+  t.db.quote_messages.push({ id: "m1", quote_id: QUOTE, sender_id: COMPANY, body: "Olá", created_at: "2026-11-01" });
+  assert.equal((await t.call("/api/conta", { method: "DELETE", token: "a.b.ana" })).status, 200);
+  assert.deepEqual(t.deleted, [SPEAKER], "documento continua no armazenamento");
+  const a = t.db.deleted_accounts[0];
+  assert.equal(a.user_id, SPEAKER);
+  assert.deepEqual(a.doc_paths, [SPEAKER + "/doc-frente.jpg"]);
+  assert.equal(a.data.quotes[0].company_name, "Empresa Boa");
+  assert.equal(a.data.messages[0].body, "Olá");
+  assert.equal(a.data.profile.email, "ana@x.com");
+  assert.ok(a.keep_until > "2030-01-01", "guardado por 5 anos");
 });
 
 // ---------- sinal e saldo ----------
@@ -335,6 +354,34 @@ test("reembolso com taxa: devolve o sinal menos 10% e cancela o pedido", async (
   const h = await signed(t.env, pay.mp_payment_id);
   await t.call("/api/mp-webhook?data.id=" + pay.mp_payment_id + "&type=payment", { method: "POST", headers: h, body: { type: "payment", data: { id: pay.mp_payment_id } } });
   assert.equal(pay.status, "refunded");
+  assert.equal(t.db.quotes[0].status, "cancelled");
+});
+
+test("cancelamento tardio: com sinal e saldo pagos, o palestrante fica com 50% do total", async () => {
+  const t = await setup({ eventDate: addDays(todaySP(), 60) });
+  await t.call("/api/mp/pagar", { method: "POST", token: "a.b.carla", body: { kind: "quote", quote_id: QUOTE, ...card } });
+  await t.call("/api/mp/pagar", { method: "POST", token: "a.b.carla", body: { kind: "quote", quote_id: QUOTE, ...card } });
+  const [dep, bal] = t.db.payments;
+  assert.equal(bal.stage, "balance");
+  const bad = await t.call("/api/reembolso", { method: "POST", token: "a.b.equipe", body: { payment_id: dep.id, late: true } });
+  assert.equal(bad.status, 400, "o sinal não entra no cancelamento tardio");
+  const r = await t.call("/api/reembolso", { method: "POST", token: "a.b.equipe", body: { payment_id: bal.id, late: true } });
+  assert.equal(r.status, 200);
+  const rc = t.mpCalls.find((c) => c.path.endsWith("/refunds"));
+  assert.deepEqual(rc.body, { amount: 4000 }, "total 8.000: fica 4.000 (sinal 2.400 + 1.600 do saldo)");
+  assert.equal(bal.refunded_cents, 400000);
+  assert.equal(dep.status, "paid", "o sinal não é devolvido");
+  assert.equal(t.db.quotes[0].status, "cancelled");
+});
+
+test("cancelamento tardio: pagamento integral devolve 50%", async () => {
+  const t = await setup({ eventDate: addDays(todaySP(), 3) });
+  await t.call("/api/mp/pagar", { method: "POST", token: "a.b.carla", body: { kind: "quote", quote_id: QUOTE, ...card } });
+  const pay = t.db.payments[0];
+  assert.equal(pay.stage, "full");
+  const r = await t.call("/api/reembolso", { method: "POST", token: "a.b.equipe", body: { payment_id: pay.id, late: true } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(t.mpCalls.find((c) => c.path.endsWith("/refunds")).body, { amount: 4000 });
   assert.equal(t.db.quotes[0].status, "cancelled");
 });
 
