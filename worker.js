@@ -842,10 +842,13 @@ async function notFoundPage(res) {
 }
 
 const brlPlain = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Fora do Brasil o campo uf guarda o código do país (ex.: PT).
+export const COUNTRIES = { PT: "Portugal" };
+export const placeSrv = (s) => (s.city ? s.city + (COUNTRIES[s.uf] ? ", " + COUNTRIES[s.uf] : s.uf ? "/" + s.uf : "") : "");
 const fmtLabelSrv = (f) => { f = Array.isArray(f) ? f : []; return f.length === 2 ? "Presencial e online" : f[0] === "online" ? "Online" : f[0] === "presencial" ? "Presencial" : "A combinar"; };
 // O texto do perfil já vem no HTML (o Google lê sem precisar rodar o site). O site.js redesenha a página igual ao carregar.
 export function speakerBody(html, s) {
-  const place = s.city ? s.city + (s.uf ? "/" + s.uf : "") : "";
+  const place = placeSrv(s);
   const talks = String(s.topics || "").split(/\n+/).map((t) => t.replace(/^[\s•\-–*·\d.)]+/, "").trim()).filter(Boolean);
   const photo = /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(s.photo_url || "") ? s.photo_url : "";
   const ask = "/app/#/novo-pedido?p=" + encodeURIComponent(s.id);
@@ -867,7 +870,7 @@ export function speakerBody(html, s) {
 // Página inicial: a lista de palestrantes já vem no HTML, com links para cada perfil (o site.js redesenha depois).
 export function homeGrid(html, rows) {
   const cards = rows.filter((s) => UUID.test(s.id || "") && s.public_name).map((s) => {
-    const place = s.city ? s.city + (s.uf ? "/" + s.uf : "") : "";
+    const place = placeSrv(s);
     return `<a class="sp" href="${spPath(s)}"><div class="bd"><h3>${escHtml(s.public_name)}</h3>` +
       (s.headline ? `<p class="hl">${escHtml(clip(s.headline, 160))}</p>` : "") +
       ((s.categories || []).length ? '<div class="tags">' + s.categories.slice(0, 2).map((c) => '<span class="tag">' + escHtml(c) + "</span>").join("") + "</div>" : "") +
@@ -914,7 +917,7 @@ const themeTitle = (c) => /SIPAT|Liderança|Vendas|Marketing|Finanças|Educaçã
 
 function spCard(s) {
   const photo = /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(s.photo_url || "") ? s.photo_url : "";
-  const place = s.city ? s.city + (s.uf ? "/" + s.uf : "") : "";
+  const place = placeSrv(s);
   const ini = String(s.public_name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return `<a class="sp" href="${spPath(s)}"><div class="ph">` + (photo ? `<img src="${escHtml(photo)}" alt="" loading="lazy">` : `<div class="mono" aria-hidden="true">${escHtml(ini)}</div>`) + "</div>" +
     `<div class="bd"><h3>${escHtml(s.public_name)}</h3>` + (s.headline ? `<p class="hl">${escHtml(clip(s.headline, 160))}</p>` : "") +
@@ -1002,12 +1005,12 @@ async function homePage(request, env) {
 }
 
 export function speakerMeta(html, s, pageUrl, env) {
-  const place = s.city ? s.city + (s.uf ? "/" + s.uf : "") : "";
+  const place = placeSrv(s);
   const title = s.public_name + " | Palestrante | SpeakerConnect";
   const desc = clip([s.headline, place].filter(Boolean).join(" · ") + ". Peça um orçamento sem custo no SpeakerConnect.", 200);
   const img = /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(s.photo_url || "") ? s.photo_url : siteBase(env) + "/og.png";
   const ld = { "@context": "https://schema.org", "@type": "Person", name: s.public_name, description: clip(s.headline || s.bio, 300), url: pageUrl, image: img, jobTitle: "Palestrante" };
-  if (s.city) ld.address = { "@type": "PostalAddress", addressLocality: s.city, addressRegion: s.uf || undefined, addressCountry: "BR" };
+  if (s.city) ld.address = { "@type": "PostalAddress", addressLocality: s.city, addressRegion: COUNTRIES[s.uf] ? undefined : s.uf || undefined, addressCountry: COUNTRIES[s.uf] ? s.uf : "BR" };
   if (Array.isArray(s.categories) && s.categories.length) ld.knowsAbout = s.categories;
   const tags = [
     `<link rel="canonical" href="${escHtml(pageUrl)}">`,

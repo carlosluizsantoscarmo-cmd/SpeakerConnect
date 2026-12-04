@@ -472,3 +472,9 @@ test("devolução parcial feita direto no Mercado Pago: registra, avisa a equipe
   assert.equal(t.db.quotes[0].status, qst, "o pedido não é cancelado automaticamente");
   assert.ok(t.mails.slice(before).some((x) => /^Devolução parcial fora do painel/.test(x.subject)));
 });
+
+test("palestrante fora do Brasil mostra o país", async () => {
+  const { placeSrv } = await import("../worker.js");
+  assert.equal(placeSrv({ city: "Lisboa", uf: "PT" }), "Lisboa, Portugal");
+  assert.equal(placeSrv({ city: "Serra", uf: "ES" }), "Serra/ES");
+});

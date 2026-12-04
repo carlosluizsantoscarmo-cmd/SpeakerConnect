@@ -409,6 +409,7 @@
     return sb.rpc("mp_connected", { sid: user.id }).then(function (r) { mpConn = !r.error && r.data === true; return mpConn; }).catch(function () { return mpConn; });
   }
   function mpCard() {
+    if (isAbroad(me)) return '<div class="card"><h3>Recebimento</h3><p class="muted small" style="margin:4px 0 0">Para palestrantes fora do Brasil, o pagamento da empresa vem para a SpeakerConnect e a equipe faz o repasse para você por transferência internacional, já descontada a comissão de ' + (Number(C.commissionPct) || 0) + '%. Combinamos os detalhes com você a cada contratação.</p></div>';
     if (mpConn) return '<div class="card"><span class="pill ok">Recebimento ativo</span><p class="muted small" style="margin:8px 0 0">Os pagamentos das empresas caem direto na sua conta do Mercado Pago, já descontada a comissão da plataforma.</p></div>';
     return '<div class="card"><h3>Receba pelo Mercado Pago</h3><p class="muted small" style="margin:4px 0 0">Conecte sua conta para as empresas conseguirem pagar. O valor cai direto para você, já descontada a comissão de ' + (Number(C.commissionPct) || 0) + '%. Se não tiver conta, dá para criar na hora, de graça.</p>' +
       '<p class="muted small" style="margin:8px 0 0"><b>Seu banco é outro (Banco do Brasil, Caixa, Itaú…)?</b> Sem problema: crie a conta grátis no Mercado Pago só para receber e, quando quiser, transfira por Pix para o seu banco, sem custo.</p>' +
@@ -581,7 +582,13 @@
 
   // ---------- novo pedido (empresa) ----------
   var UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
-  function ufSelect(id, cur) { return '<select id="' + id + '"><option value="">UF</option>' + UFS.map(function (u) { return "<option" + (u === cur ? " selected" : "") + ">" + u + "</option>"; }).join("") + "</select>"; }
+  // Palestrantes fora do Brasil: o código do país fica no campo uf (2 letras) e o repasse é feito pela equipe.
+  var ABROAD = { PT: "Portugal" };
+  function isAbroad(s) { return !!(s && ABROAD[s.uf]); }
+  function ufSelect(id, cur, abroad) {
+    return '<select id="' + id + '"><option value="">UF</option>' + UFS.map(function (u) { return "<option" + (u === cur ? " selected" : "") + ">" + u + "</option>"; }).join("") +
+      (abroad ? '<optgroup label="Fora do Brasil">' + Object.keys(ABROAD).map(function (k) { return '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + ABROAD[k] + "</option>"; }).join("") + "</optgroup>" : "") + "</select>";
+  }
   function screenNewQuote(q) {
     stopTimer();
     var pid = q.get("p") || "";
@@ -687,7 +694,8 @@
           '<p class="hint">Inclua deslocamento e materiais, se houver. A comissão de ' + pct + "% é descontada desse valor.</p>" +
           '<label for="nt">Observações <span class="opt">(o que está incluso)</span></label><textarea id="nt" maxlength="1000">' + e(Q.speaker_note || "") + "</textarea>" +
           '<div id="pmsg" role="alert"></div>' +
-          (mpConn ? '<button class="full" id="psend">Enviar proposta</button>'
+          (isAbroad(me) ? '<div class="hint">Você está fora do Brasil: nossa equipe vai falar com você para fechar valor e pagamento desta palestra.</div>' : "") +
+          (isAbroad(me) ? "" : mpConn ? '<button class="full" id="psend">Enviar proposta</button>'
                   : '<div class="err">Antes de enviar a proposta, conecte sua conta do Mercado Pago. É nela que você recebe o pagamento da empresa.</div><button class="full" id="mpc" type="button">Conectar minha conta do Mercado Pago</button>') +
           '<button class="full danger" type="button" id="pdecl">Não posso atender</button></form>';
       }
@@ -1039,7 +1047,8 @@
         '<div class="card"><label style="margin-top:0">Temas <span class="opt">(até 5)</span></label><div class="chips" id="cats">' +
         cats.map(function (c) { return '<label><input type="checkbox" value="' + e(c) + '"' + ((s.categories || []).indexOf(c) > -1 ? " checked" : "") + ">" + e(c) + "</label>"; }).join("") + "</div>" +
         '<label>Formatos</label><div class="chips"><label><input type="checkbox" id="fp"' + ((s.formats || []).indexOf("presencial") > -1 ? " checked" : "") + '>Presencial</label><label><input type="checkbox" id="fo"' + ((s.formats || []).indexOf("online") > -1 ? " checked" : "") + ">Online</label></div>" +
-        '<div class="row"><div style="flex:2"><label for="ci">Cidade onde você mora</label><input id="ci" maxlength="60" value="' + e(s.city || "") + '"></div><div><label for="uf">UF</label>' + ufSelect("uf", s.uf) + "</div></div>" +
+        '<div class="row"><div style="flex:2"><label for="ci">Cidade onde você mora</label><input id="ci" maxlength="60" value="' + e(s.city || "") + '"></div><div><label for="uf">UF ou país</label>' + ufSelect("uf", s.uf, true) + "</div></div>" +
+        '<p class="hint">Mora fora do Brasil? Escolha o país no fim da lista e marque o formato Online.</p>' +
         '<label for="fe">Valor de referência <span class="opt">(a partir de)</span></label><input id="fe" inputmode="decimal" placeholder="Ex.: 3.500,00" value="' + (s.fee_from_cents ? (s.fee_from_cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "") + '"><p class="hint">Aparece no seu perfil. O valor de cada evento você define na proposta.</p>' +
         '<label for="nf">Nota fiscal <span class="opt">(empresas maiores costumam exigir)</span></label><select id="nf"><option value="">Prefiro não informar</option>' +
         [["cnpj", "Emito nota fiscal (empresa com CNPJ)"], ["mei", "Emito nota fiscal como MEI"], ["rpa", "Não tenho CNPJ: recibo de autônomo (RPA)"]].map(function (o) { return '<option value="' + o[0] + '"' + (s.invoice === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +

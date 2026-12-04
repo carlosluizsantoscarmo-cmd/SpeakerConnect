@@ -208,11 +208,14 @@
   }
 
   // ---------- cartão do palestrante ----------
+  // Fora do Brasil o campo uf guarda o código do país (ex.: PT).
+  var COUNTRY = { PT: "Portugal" };
+  function placeOf(s) { return s.city ? s.city + (COUNTRY[s.uf] ? ", " + COUNTRY[s.uf] : s.uf ? "/" + s.uf : "") : ""; }
   function fmtLabel(s) { return (s.formats || []).length === 2 ? "Presencial e online" : (s.formats || [])[0] === "online" ? "Online" : "Presencial"; }
   function card(s) {
     var photo = safeUrl(s.photo_url);
     var cats = (s.categories || []).slice(0, 2).map(function (c) { return '<span class="tag">' + e(c) + "</span>"; }).join("");
-    var place = [s.city, s.uf].filter(Boolean).join("/");
+    var place = placeOf(s);
     return '<a class="sp" href="' + e(spUrl(s)) + '" aria-label="' + e(s.public_name) + (verified(s) ? ", palestrante verificado" : "") + '">' +
       '<div class="ph">' + (photo ? '<img src="' + e(photo) + '" alt="" loading="lazy">' : '<div class="mono" aria-hidden="true">' + e(initials(s.public_name)) + "</div>") +
       (verified(s) ? '<span class="badge vchip">' + CHECK.replace('class="verified-ic"', 'style="color:var(--stage)"') + "<span>Verificado</span></span>" : "") + "</div>" +
@@ -362,7 +365,7 @@
         "<h1>" + e(s.public_name) + "</h1>" + (verified(s) ? '<p style="margin:14px 0 0"><span class="badge">' + CHECK.replace('class="verified-ic"', 'style="color:var(--stage)"') + "Palestrante verificado</span></p>" : "") +
         (s.headline ? '<p class="hl">' + e(s.headline) + "</p>" : "") +
         '<div class="tags">' + (s.categories || []).map(function (c) { return '<span class="tag">' + e(c) + "</span>"; }).join("") + "</div>" +
-        '<div class="facts"><span>Atende<b>' + e(fmtLabel(s)) + "</b></span>" + (s.city ? "<span>Base<b>" + e(s.city + (s.uf ? "/" + s.uf : "")) + "</b></span>" : "") + (links ? "<span>Redes<b>" + links + "</b></span>" : "") +
+        '<div class="facts"><span>Atende<b>' + e(fmtLabel(s)) + "</b></span>" + (s.city ? "<span>Base<b>" + e(placeOf(s)) + "</b></span>" : "") + (links ? "<span>Redes<b>" + links + "</b></span>" : "") +
         (s.invoice ? "<span>Nota fiscal<b>" + (emitsNF(s) ? "Emite NF" : "Recibo de autônomo (RPA)") + "</b></span>" : "") + "</div>" +
         '<div class="cta"><a class="btn spot" href="' + ask + '">Pedir orçamento</a>' + from + "</div></div></div></div>" +
         '<div class="prof-body"><div class="wrap"><div>' +
