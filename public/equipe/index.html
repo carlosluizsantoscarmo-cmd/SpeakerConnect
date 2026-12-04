@@ -260,6 +260,22 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   function refresh() { return loadAll().then(render).catch(function (err) { main.innerHTML = '<div class="err">Erro ao carregar: ' + e(err.message) + "</div>"; }); }
   window.scRefresh = refresh; // puxar para atualizar (ptr.js)
 
+  // ---------- contador geral (palestrantes publicados e empresas cadastradas) ----------
+  function totalsStrip() {
+    var pub = data.speakers.filter(function (s) { return s.status === "approved"; });
+    var ufs = {}; pub.forEach(function (s) { if (s.uf) ufs[s.uf] = 1; });
+    var nUf = Object.keys(ufs).length;
+    var comp = data.companies.filter(function (c) { var p = data.prof[c.id]; return !p || p.role === "company"; });
+    var asked = {}; data.quotes.forEach(function (q) { if (q.company_id) asked[q.company_id] = 1; });
+    var m0 = today().slice(0, 7), novos = function (l, k) { return l.filter(function (x) { return String(x[k] || "").slice(0, 7) === m0; }).length; };
+    var nsp = novos(pub.map(function (s) { return data.prof[s.id] || {}; }), "created_at"), nco = novos(comp, "created_at");
+    return '<div class="stats">' +
+      '<div class="stat"><b>' + pub.length + "</b><span>Palestrantes publicados" + (nsp ? " (+" + nsp + " este mês)" : "") + "</span></div>" +
+      '<div class="stat"><b>' + nUf + "</b><span>" + (nUf === 1 ? "Estado ou país" : "Estados e países") + " com palestrantes</span></div>" +
+      '<div class="stat"><b>' + comp.length + "</b><span>Empresas cadastradas" + (nco ? " (+" + nco + " este mês)" : "") + "</span></div>" +
+      '<div class="stat"><b>' + Object.keys(asked).length + "</b><span>Empresas que já pediram orçamento</span></div></div>";
+  }
+
   // ---------- palestrantes ----------
   var SST = { draft: ["Rascunho", ""], pending: ["Para aprovar", "warn"], approved: ["Publicado", "ok"], rejected: ["Recusado", "err"], suspended: ["Suspenso", "err"] };
   var spFilter = null; // abre em "Para aprovar" se houver alguém esperando; senão, em "Todos"
@@ -269,6 +285,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     var count = function (st) { return data.speakers.filter(function (s) { return s.status === st; }).length; };
     var opts = [["pending", "Para aprovar"], ["approved", "Publicados"], ["draft", "Rascunhos"], ["rejected", "Recusados"], ["suspended", "Suspensos"], ["all", "Todos"]];
     var html = '<div class="bar"><h1 class="grow">Palestrantes</h1><select id="spf">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === spFilter ? " selected" : "") + ">" + o[1] + (o[0] !== "all" ? " (" + count(o[0]) + ")" : "") + "</option>"; }).join("") + "</select></div>";
+    html += totalsStrip();
     if (!list.length) html += '<div class="empty">Nenhum palestrante nesta lista.</div>';
     else html += '<div class="scroll"><table><thead><tr><th>Palestrante</th><th class="hide">Temas e local</th><th>Situação</th><th>Ações</th></tr></thead><tbody>' + list.map(function (s) {
       var p = data.prof[s.id] || {}, st = SST[s.status] || [s.status, ""];
@@ -526,7 +543,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   var LOGO_ST = { pending: ["Em análise", "warn"], approved: ["No site", "ok"], rejected: ["Recusada", "err"] };
   function screenCompanies() {
     var c = data.companies;
-    var html = '<div class="bar"><h1 class="grow">Empresas</h1><span style="color:var(--mut)">' + c.length + " cadastradas</span></div>";
+    var html = '<div class="bar"><h1 class="grow">Empresas</h1><span style="color:var(--mut)">' + c.length + " cadastradas</span></div>"; html += totalsStrip();
     var pend = c.filter(function (x) { return x.logo_status === "pending"; });
     var pub = c.filter(function (x) { return x.logo_status === "approved" && x.logo_consent; }).length;
     html += '<div class="pcard"><h2 style="margin:0 0 4px;font-size:18px">Empresas Parceiras</h2><p style="color:var(--mut);margin:0 0 12px;font-size:14px">' + pub + " logo" + (pub === 1 ? "" : "s") + " no site. A seção aparece na página inicial a partir de 4 logos aprovadas.</p>" +
