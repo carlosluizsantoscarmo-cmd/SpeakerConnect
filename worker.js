@@ -941,7 +941,8 @@ export function themeHtml(kind, cats, rows, theme) {
     return hero("Calendário", "Campanhas do ano e <span>palestras para cada mês</span>", "Janeiro Branco, Abril Verde, Maio Amarelo, Setembro Amarelo, Outubro Rosa, Novembro Azul e SIPAT: planeje as palestras da sua empresa com antecedência.") +
       '<section class="tm-cal"><div class="wrap"><ol class="cal" role="list">' + CAMPAIGNS.map(([m, n, d, ts]) => {
         const sp = rows.filter((s) => (s.categories || []).some((c) => ts.includes(c))).slice(0, 3);
-        return `<li><p class="cal-m">${escHtml(m)}</p><h2>${escHtml(n)}</h2><p>${escHtml(d)}</p><div class="cal-t">` +
+        const ok = Object.keys(OCCASIONS).find((k) => OCCASIONS[k].name === n);
+        return `<li><p class="cal-m">${escHtml(m)}</p><h2>${ok ? `<a href="/palestras/${ok}">${escHtml(n)}</a>` : escHtml(n)}</h2><p>${escHtml(d)}</p><div class="cal-t">` +
           ts.filter((t) => cats.includes(t)).map((t) => `<a href="/palestras/${slugify(t)}">${escHtml(t)}</a>`).join("") + "</div>" +
           (sp.length ? '<p class="cal-sp">Palestrantes: ' + sp.map((s) => `<a href="${spPath(s)}">${escHtml(s.public_name)}</a>`).join(", ") + "</p>" : "") + "</li>";
       }).join("") + "</ol></div></section>" + recCta();
@@ -953,13 +954,88 @@ export function themeHtml(kind, cats, rows, theme) {
     '<p class="muted">Perfis revisados pela nossa equipe. Presencial e online.</p></div></div>' +
     (list.length ? '<div class="grid">' + list.map(spCard).join("") + "</div>"
       : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="${rec(theme)}">Pedir indicação</a></div>`) +
-    (camp.length ? '<p class="tm-more">Campanhas ligadas a este tema: ' + camp.map((c) => `<b>${escHtml(c[1])}</b> (${escHtml(c[0].toLowerCase())})`).join(", ") + '. Veja o <a href="/campanhas">calendário completo</a>.</p>' : "") +
+    (camp.length ? '<p class="tm-more">Campanhas ligadas a este tema: ' + camp.map((c) => { const ok = Object.keys(OCCASIONS).find((k) => OCCASIONS[k].name === c[1]); return (ok ? `<a href="/palestras/${ok}"><b>${escHtml(c[1])}</b></a>` : `<b>${escHtml(c[1])}</b>`) + ` (${escHtml(c[0].toLowerCase())})`; }).join(", ") + '. Veja o <a href="/campanhas">calendário completo</a>.</p>' : "") +
     '<p class="tm-more">Outros temas: ' + cats.filter((c) => c !== theme).slice(0, 8).map((c) => `<a href="/palestras/${slugify(c)}">${escHtml(c)}</a>`).join(" · ") + ' · <a href="/palestras">todos</a></p>' +
     "</div></section>" + recCta(theme);
   function recCta(t) {
     return `<section class="ab-cta"><div class="wrap"><h2>Não sabe qual palestrante escolher?</h2><p style="color:#CFCDEB;margin:0 0 18px">A nossa equipe indica 2 ou 3 nomes em até 1 dia útil, sem custo.</p>` +
       `<div class="ab-btns"><a class="btn spot" href="${t ? rec(t) : "/#indicacao"}">Pedir indicação</a><a class="btn ghost" href="/#palestrantes">Ver todos os palestrantes</a></div></div></section>`;
   }
+}
+
+// ---------- páginas de ocasião (buscas com mais procura no Google: SIPAT, Janeiro Branco, NR-1) ----------
+export const OCCASIONS = {
+  "sipat": {
+    name: "SIPAT", eb: "SIPAT", h1: "Palestras e palestrantes <span>para SIPAT</span>",
+    title: "Palestras para SIPAT: palestrantes e temas | SpeakerConnect",
+    desc: "Encontre palestrantes para a SIPAT da sua empresa: segurança do trabalho, saúde mental, prevenção de acidentes e qualidade de vida. Peça orçamento sem custo.",
+    lead: "Monte a programação da SIPAT com palestrantes revisados pela nossa equipe. Compare temas, formatos e valores e peça orçamento sem custo.",
+    cats: ["Segurança do Trabalho e SIPAT", "Saúde Mental", "Saúde e Bem-Estar", "Motivacional"],
+    blocks: [
+      ["O que é a SIPAT", "A Semana Interna de Prevenção de Acidentes do Trabalho é organizada todo ano pelas empresas que têm CIPA. É o momento de reunir os colaboradores em torno da prevenção de acidentes, da saúde e da qualidade de vida no trabalho, e as palestras costumam ser o centro da programação."],
+      ["Temas que mais funcionam", "Prevenção de acidentes e percepção de risco, comportamento seguro, saúde mental e riscos psicossociais, ergonomia, segurança no trânsito, uso de álcool e drogas, saúde do homem e da mulher, qualidade de vida e motivação. Uma semana bem montada mistura temas técnicos com temas de saúde e bem-estar."],
+      ["Como organizar com antecedência", "Defina as datas e os temas de cada dia com 30 a 60 dias de antecedência, porque os bons palestrantes têm a agenda disputada. Na SpeakerConnect você pede orçamento para vários palestrantes ao mesmo tempo, garante a data com um sinal de 30% e recebe lista de presença e certificados para o registro da SIPAT."],
+    ],
+    faq: [
+      ["Quanto custa uma palestra para SIPAT?", "Depende do palestrante, da duração e do formato. Cada perfil mostra um valor de referência, e pedir orçamento é grátis e sem compromisso."],
+      ["Dá para fazer a SIPAT com palestras online?", "Sim. Muitos palestrantes atendem online, o que ajuda empresas com mais de um turno ou unidade. Use o filtro de formato para ver quem atende online."],
+      ["Vocês ajudam a montar a programação?", "Sim. Pelo \"A gente indica\" você conta como é a sua SIPAT e a nossa equipe sugere palestrantes para cada dia em até 1 dia útil, sem custo."],
+    ],
+  },
+  "janeiro-branco": {
+    name: "Janeiro Branco", eb: "Janeiro Branco", h1: "Palestras para o <span>Janeiro Branco</span>",
+    title: "Palestras para o Janeiro Branco: saúde mental nas empresas | SpeakerConnect",
+    desc: "Palestras para o Janeiro Branco na sua empresa: saúde mental, ansiedade, estresse, burnout e equilíbrio emocional. Veja os palestrantes e peça orçamento sem custo.",
+    lead: "Leve o cuidado com a saúde mental para dentro da empresa em janeiro. Veja os palestrantes, compare temas e formatos e peça orçamento sem custo.",
+    cats: ["Saúde Mental", "Saúde e Bem-Estar"],
+    blocks: [
+      ["O que é o Janeiro Branco", "É a campanha brasileira dedicada à saúde mental e emocional, realizada todo mês de janeiro. O começo do ano é um bom momento para falar de planos, limites e bem-estar, e por isso muitas empresas abrem o ano com uma palestra ou uma roda de conversa sobre o tema."],
+      ["Temas que mais funcionam", "Ansiedade e estresse no trabalho, prevenção do burnout, inteligência emocional, equilíbrio entre vida pessoal e profissional, comunicação e relacionamento entre equipes, autoliderança e o papel dos líderes no cuidado com as pessoas."],
+      ["Como aproveitar a campanha", "Reserve a data com antecedência, porque janeiro concentra a procura por esses temas. Uma palestra no início do mês pode abrir uma série de ações do RH ao longo do ano, ligadas também à gestão dos riscos psicossociais da NR-1."],
+    ],
+    faq: [
+      ["A palestra pode ser online?", "Sim. Vários palestrantes de saúde mental atendem online, o que facilita reunir equipes de unidades diferentes."],
+      ["Quanto tempo dura uma palestra de Janeiro Branco?", "Em geral de 45 a 90 minutos, com espaço para perguntas. Você combina a duração e o formato direto no pedido de orçamento."],
+      ["E se eu não souber qual palestrante escolher?", "Use o \"A gente indica\": conte o público e o objetivo e a nossa equipe sugere 2 ou 3 nomes em até 1 dia útil, sem custo."],
+    ],
+  },
+  "nr-1": {
+    name: "NR-1", eb: "NR-1 e riscos psicossociais", h1: "Palestras sobre <span>NR-1 e riscos psicossociais</span>",
+    title: "Palestras sobre NR-1 e riscos psicossociais | SpeakerConnect",
+    desc: "Palestras sobre NR-1, saúde mental e riscos psicossociais para RH, SESMT e lideranças. Veja os palestrantes e peça orçamento sem custo.",
+    lead: "Prepare lideranças e equipes para a gestão dos riscos psicossociais. Veja palestrantes de saúde mental, RH e segurança do trabalho e peça orçamento sem custo.",
+    cats: ["Saúde Mental", "Gestão de Pessoas e RH", "Liderança", "Segurança do Trabalho e SIPAT"],
+    blocks: [
+      ["O que mudou com a NR-1", "Com a atualização da NR-1, os riscos psicossociais, como sobrecarga, metas abusivas, assédio e conflitos, passaram a fazer parte do gerenciamento de riscos ocupacionais das empresas. Isso trouxe o tema da saúde mental para a pauta do RH, do SESMT e das lideranças."],
+      ["Onde as palestras ajudam", "Palestras e treinamentos sensibilizam as equipes, preparam os líderes para identificar sinais de adoecimento e reforçam a cultura de respeito e de cuidado. Elas complementam as ações do programa de gerenciamento de riscos, mas não substituem a avaliação de riscos feita pelos profissionais responsáveis."],
+      ["Temas que mais funcionam", "Riscos psicossociais na prática, saúde mental no trabalho, prevenção do assédio moral e sexual, liderança humanizada, comunicação entre equipes, gestão do estresse e prevenção do burnout."],
+    ],
+    faq: [
+      ["Uma palestra atende à NR-1?", "A palestra é uma ação de conscientização que ajuda, mas a NR-1 pede o gerenciamento dos riscos como um todo. Use a palestra como parte do programa, junto com a avaliação de riscos e o plano de ação."],
+      ["Para quem é indicada?", "Para lideranças, RH, SESMT, CIPA e equipes em geral. Muitas empresas fazem uma versão para líderes e outra para os colaboradores."],
+      ["Posso pedir orçamento para mais de um palestrante?", "Sim. Peça orçamento para quantos quiser, sem custo, e compare as propostas antes de decidir."],
+    ],
+  },
+};
+
+function occasionHtml(o, rows) {
+  const score = (s) => (s.categories || []).reduce((n, c) => n + (o.cats.indexOf(c) === 0 ? 2 : o.cats.includes(c) ? 1 : 0), 0);
+  const list = rows.filter((s) => score(s) > 0).sort((a, b) => score(b) - score(a));
+  const rec = `/?indicar=${encodeURIComponent(o.cats[0])}#indicacao`;
+  const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  return `<section class="ab-hero"><div class="wrap"><p class="ab-eb">${escHtml(o.eb)}</p><h1>${o.h1}</h1><p class="ab-lead">${escHtml(o.lead)}</p>` +
+    `<div class="ab-btns" style="margin-top:22px"><a class="btn spot" href="#lista">Ver palestrantes</a><a class="btn ghost" href="${rec}">Quero ajuda para escolher</a></div></div></section>` +
+    '<section class="tm-occ"><div class="wrap"><div class="occ-blocks">' + o.blocks.map(([h, p]) => `<article><h2>${escHtml(h)}</h2><p>${escHtml(p)}</p></article>`).join("") + "</div></div></section>" +
+    '<section class="tm-sp" id="lista"><div class="wrap"><div class="sec-head"><div><h2>' + (list.length ? "Palestrantes para " + escHtml(o.name) : "Palestrantes para " + escHtml(o.name) + ": a gente indica") + "</h2>" +
+    '<p class="muted">Perfis revisados pela nossa equipe. Presencial e online. Pedir orçamento é grátis.</p></div></div>' +
+    (list.length ? '<div class="grid">' + list.map(spCard).join("") + "</div>"
+      : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="${rec}">Pedir indicação</a></div>`) +
+    '<p class="tm-more">Veja também: ' + Object.keys(OCCASIONS).filter((k) => OCCASIONS[k] !== o).map((k) => `<a href="/palestras/${k}">Palestras para ${escHtml(OCCASIONS[k].name)}</a>`).join(" · ") +
+    ' · <a href="/campanhas">calendário de campanhas</a> · <a href="/palestras">todos os temas</a></p></div></section>' +
+    '<section class="tm-faq faq"><div class="wrap"><h2>Perguntas frequentes</h2>' + o.faq.map(([q, a]) => `<details><summary>${escHtml(q)}</summary><p>${escHtml(a)}</p></details>`).join("") + "</div></section>" +
+    `<script type="application/ld+json">${JSON.stringify(faqLd).replace(/</g, "\\u003c")}</script>` +
+    `<section class="ab-cta"><div class="wrap"><h2>Não sabe qual palestrante escolher?</h2><p style="color:#CFCDEB;margin:0 0 18px">A nossa equipe indica 2 ou 3 nomes em até 1 dia útil, sem custo.</p>` +
+    `<div class="ab-btns"><a class="btn spot" href="${rec}">Pedir indicação</a><a class="btn ghost" href="/#palestrantes">Ver todos os palestrantes</a></div></div></section>`;
 }
 
 async function themePages(request, env) {
@@ -976,15 +1052,20 @@ async function themePages(request, env) {
     desc = "Janeiro Branco, Abril Verde, Maio Amarelo, Setembro Amarelo, Outubro Rosa, Novembro Azul e SIPAT: palestras e palestrantes para cada campanha do ano.";
   } else if (url.pathname.startsWith("/palestras/")) {
     const slug = url.pathname.slice(11).replace(/\/$/, "");
-    theme = cats.find((c) => slugify(c) === slug) || null;
+    if (Object.hasOwn(OCCASIONS, slug)) {
+      const o = OCCASIONS[slug];
+      kind = "ocasiao"; theme = o; title = o.title; desc = o.desc;
+    }
+    else theme = cats.find((c) => slugify(c) === slug) || null;
     if (!theme) return notFoundPage(res);
-    kind = "tema"; title = themeTitle(theme) + " | SpeakerConnect";
-    desc = clip(THEME_INTRO[theme] || "Palestrantes sobre " + theme + ". Peça orçamento sem custo.", 158);
+    if (kind !== "ocasiao") kind = "tema";
+    if (kind === "tema") title = themeTitle(theme) + " | SpeakerConnect";
+    if (kind === "tema") desc = clip(THEME_INTRO[theme] || "Palestrantes sobre " + theme + ". Peça orçamento sem custo.", 158);
   }
   const canon = base + url.pathname.replace(/\/$/, "");
   const html = (await res.text())
     .replace("{{TITLE}}", escHtml(title)).replace("{{DESC}}", escHtml(desc)).replace("{{CANON}}", canon)
-    .replace('<main class="about tema" id="tema"></main>', () => '<main class="about tema" id="tema">' + themeHtml(kind, cats, rows, theme) + "</main>");
+    .replace('<main class="about tema" id="tema"></main>', () => '<main class="about tema" id="tema">' + (kind === "ocasiao" ? occasionHtml(theme, rows) : themeHtml(kind, cats, rows, theme)) + "</main>");
   const headers = new Headers(res.headers);
   headers.delete("content-length"); headers.delete("etag");
   headers.set("Cache-Control", "public, max-age=600");
@@ -1068,6 +1149,7 @@ async function sitemap(request, env) {
   }
   catch (e) { console.error("sitemap: falhou:", e && e.message); return env.ASSETS.fetch(request); }
   const urls = STATIC_PAGES.map((p) => `  <url><loc>${base}${p}</loc></url>`)
+    .concat(Object.keys(OCCASIONS).map((k) => `  <url><loc>${base}/palestras/${k}</loc></url>`))
     .concat(cats.map((c) => `  <url><loc>${base}/palestras/${slugify(c)}</loc></url>`))
     .concat(rows.filter((r) => UUID.test(r.id || "")).map((r) => `  <url><loc>${base}${spPath(r)}</loc>${r.updated_at ? `<lastmod>${String(r.updated_at).slice(0, 10)}</lastmod>` : ""}</url>`));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;

@@ -428,3 +428,12 @@ section[id]{scroll-margin-top:170px}
 .cal-sp a{color:var(--brand);font-weight:600}
 
 .hero-assoc{margin-top:22px;background:rgba(255,255,255,.06);backdrop-filter:blur(4px)}.hero-assoc img{height:32px}
+
+/* páginas de ocasião (SIPAT, Janeiro Branco, NR-1) */
+.tema section.tm-occ{padding:56px 0 8px}
+.occ-blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+.occ-blocks article{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px}
+.occ-blocks h2{font-size:21px;margin:0 0 10px}
+.occ-blocks p{margin:0;color:var(--mut);line-height:1.65}
+.tema section.tm-faq{padding:8px 0 56px}
+.tema section.tm-faq .wrap{max-width:820px}
