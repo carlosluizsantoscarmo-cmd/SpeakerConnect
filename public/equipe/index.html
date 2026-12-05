@@ -342,7 +342,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Revisando…";
       return api("/api/ia/revisao", { id: id }).then(function (r) {
         btn.disabled = false; btn.textContent = t0;
-        var nota = { boa: "✅ Pode aprovar", ajustar: "⚠️ Precisa de ajustes", reprovar: "⛔ Recomenda não aprovar" }[r.nota] || (r.ia ? "Revisão concluída" : "Só verificações automáticas (IA indisponível)");
+        var nota = { boa: (r.tip && r.tip.length) || (r.melhorar && r.melhorar.length) ? "✅ Pode aprovar (com sugestões)" : "✅ Pode aprovar", ajustar: "⚠️ Precisa de ajustes", reprovar: "⛔ Recomenda não aprovar" }[r.nota] || (r.ia ? "Revisão concluída" : "Só verificações automáticas (IA indisponível)");
         var sec = function (t, a) { return a && a.length ? "\n\n" + t + "\n- " + a.join("\n- ") : ""; };
         var fix = r.fix || [], tip = r.tip || (r.fix ? [] : r.flags);
         var txt = nota + (fix.length || tip.length ? "" : "\n\nVerificações: tudo certo.") + sec("Precisa corrigir:", fix) + sec("Sugestões:", tip) + sec("Pontos fortes (IA):", r.fortes) + sec("O que melhorar no conteúdo (IA):", r.melhorar || r.pontos);

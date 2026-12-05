@@ -1582,7 +1582,7 @@ const AI_REVIEW = `Você revisa cadastros de palestrantes para a equipe da Speak
 Avalie se o perfil está bom para ser mostrado a empresas (RHs, SESMTs): clareza do título, qualidade e coerência da apresentação, se os temas marcados combinam com o texto e com as palestras, sinais de perfil falso ou incoerente, erros de português.
 Você recebe verificações automáticas (foto, tamanho da apresentação, vídeo, valor, contatos, letras maiúsculas). NÃO comente nenhum desses assuntos: a equipe já vê essas verificações. Fale só do conteúdo.
 Nota:
-- "boa": pode aprovar; só há sugestões de melhoria.
+- "boa": pode aprovar; só há sugestões de melhoria (apresentação genérica ou curta, falta de vídeo etc. NÃO impedem a aprovação).
 - "ajustar": há algo que precisa ser corrigido antes de aparecer para empresas (itens em "Precisa corrigir" ou problema sério de conteúdo).
 - "reprovar": perfil falso, incoerente, ofensivo ou que não é de palestrante.
 Responda APENAS com JSON:
@@ -1595,17 +1595,18 @@ async function iaRevisaoPost({ request, env, ctx }) {
   const b = await readBody(request, 500);
   const id = b && typeof b.id === "string" ? b.id : "";
   if (!UUID.test(id)) return json(400, { error: "Palestrante inválido." });
-  const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=public_name,headline,bio,topics,categories,formats,city,uf,fee_from_cents,photo_url,video_url,instagram,linkedin`);
+  const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=public_name,headline,bio,topics,categories,formats,city,uf,fee_from_cents,photo_url,video_url,instagram,linkedin,status`);
   if (!s) return json(404, { error: "Palestrante não encontrado." });
   const { fix, tip } = profileCheck(s);
   const flags = fix.concat(tip);
   const list = (a) => (a.length ? a.map((x) => "- " + x).join("\n") : "- nada");
-  const user = `Verificações automáticas\nPrecisa corrigir:\n${list(fix)}\nSugestões:\n${list(tip)}\n\nPerfil:\nNome: ${s.public_name}\nTítulo: ${s.headline || "-"}\nTemas: ${(s.categories || []).join(", ")}\nFormatos: ${(s.formats || []).join(", ")}\nLocal: ${placeSrv(s) || "-"}\nValor de referência: ${s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "-"}\nVídeo: ${s.video_url ? "sim" : "não"}\nApresentação: ${s.bio || "-"}\nPalestras: ${s.topics || "-"}`;
+  const user = `Situação: ${s.status === "approved" ? "JÁ PUBLICADO no site (a mensagem é só uma sugestão para o perfil atrair mais empresas; não fale em aprovação)" : "aguardando aprovação"}\n\nVerificações automáticas\nPrecisa corrigir:\n${list(fix)}\nSugestões:\n${list(tip)}\n\nPerfil:\nNome: ${s.public_name}\nTítulo: ${s.headline || "-"}\nTemas: ${(s.categories || []).join(", ")}\nFormatos: ${(s.formats || []).join(", ")}\nLocal: ${placeSrv(s) || "-"}\nValor de referência: ${s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "-"}\nVídeo: ${s.video_url ? "sim" : "não"}\nApresentação: ${s.bio || "-"}\nPalestras: ${s.topics || "-"}`;
   const r = await claude(env, AI_REVIEW, user, 900);
   aiLog(env, ctx, "admin:" + me.id, "revisao " + id.slice(0, 8), r && r.usage);
   const arr = (k) => (r && Array.isArray(r.o[k]) ? dropRepeats(r.o[k].map((x) => line(x, 300)).filter(Boolean), flags).slice(0, 3) : []);
   let nota = r ? String(r.o.nota || "") : "";
   if (fix.length && nota === "boa") nota = "ajustar";
+  if (!fix.length && nota === "ajustar") nota = "boa"; // só sugestões: não bloqueia a aprovação
   const melhorar = arr("melhorar");
   return json(200, {
     flags, fix, tip, nota,
