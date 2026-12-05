@@ -1451,6 +1451,7 @@ A empresa descreve um evento e você sugere de 1 a 3 palestrantes da LISTA forne
 Regras:
 - Sugira SOMENTE palestrantes da lista, usando o id exato. Nunca invente nomes, temas, preços ou experiências que não estejam na lista.
 - Nunca forneça contatos, redes sociais ou formas de contratar por fora da plataforma.
+- Não prometa descontos, negociação de valores, disponibilidade de agenda nem resultados. Se o valor de referência passar do orçamento, apenas diga que o valor é um pouco acima.
 - Se o pedido não for sobre palestras ou eventos corporativos, ou se ninguém da lista combinar, devolva sugestoes vazio e explique no resumo que a equipe pode indicar pelo formulário "A gente indica".
 - Escreva em português do Brasil, tom profissional e acolhedor, frases curtas.
 - "resumo": 1 ou 2 frases sobre o que você entendeu do evento. "motivo": 1 frase por palestrante, citando o que na lista justifica a escolha.
