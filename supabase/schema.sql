@@ -1191,3 +1191,17 @@ drop policy if exists deleted_accounts_admin on public.deleted_accounts;
 create policy deleted_accounts_admin on public.deleted_accounts for select using (public.is_admin());
 revoke all on public.deleted_accounts from anon, authenticated;
 grant select on public.deleted_accounts to authenticated;
+
+-- Assistente de indicação (IA): registro de uso para limitar abusos e ver o que as empresas pedem.
+create table if not exists public.ai_requests (
+  id bigint generated always as identity primary key,
+  ip_hash text not null,
+  query text,
+  suggested text[],
+  tokens_in int,
+  tokens_out int,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_requests_ip_time on public.ai_requests (ip_hash, created_at desc);
+alter table public.ai_requests enable row level security;
+revoke all on public.ai_requests from anon, authenticated;

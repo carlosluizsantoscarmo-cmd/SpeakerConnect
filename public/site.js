@@ -470,6 +470,34 @@
     document.head.appendChild(s);
   }
 
+  // Assistente de indicação (IA): manda a descrição do evento ao servidor e mostra os cards sugeridos.
+  (function assistant() {
+    var f = $("#ai-form"); if (!f) return;
+    var out = $("#ai-out"), btn = $("#ai-go"), ta = $("#ai-text");
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var t = (ta.value || "").trim();
+      if (t.length < 15) { out.innerHTML = '<p class="err">Conte um pouco mais sobre o evento: tema, público, data ou formato.</p>'; ta.focus(); return; }
+      btn.disabled = true; btn.textContent = "Buscando…";
+      out.innerHTML = '<p class="muted">Analisando os perfis da plataforma…</p>';
+      fetch("/api/assistente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: t }) })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (x) {
+          var d = x.d || {};
+          if (!x.ok) { out.innerHTML = '<p class="err">' + e(d.error || "Não foi possível buscar agora.") + '</p><p class="ai-more"><a href="#indicacao">Peça uma indicação da nossa equipe →</a></p>'; return; }
+          var h = d.resumo ? '<p class="ai-sum">' + e(d.resumo) + "</p>" : "";
+          if (d.sugestoes && d.sugestoes.length) {
+            h += '<div class="grid">' + d.sugestoes.map(function (s) { return '<div class="ai-item">' + s.html + '<p class="ai-why"><b>Por que combina:</b> ' + e(s.motivo) + "</p></div>"; }).join("") + "</div>";
+          }
+          h += '<p class="ai-more">Quer uma curadoria feita por pessoas? <a href="#indicacao">Peça uma indicação da nossa equipe →</a></p>';
+          out.innerHTML = h;
+          try { gtag && gtag("event", "ai_suggest", { n: (d.sugestoes || []).length }); } catch (z) {}
+        })
+        .catch(function () { out.innerHTML = '<p class="err">Sem conexão. Tente de novo.</p>'; })
+        .then(function () { btn.disabled = false; btn.textContent = "Ver sugestões"; });
+    });
+  })();
+
   // Tag do Google Ads: as conversões (visita a /obrigado) são definidas no próprio Google Ads.
   function googleAds() {
     var id = C.googleAds || "";

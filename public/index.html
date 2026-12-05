@@ -77,6 +77,20 @@
   </div>
 </section>
 
+<section class="ai" id="assistente">
+  <div class="wrap">
+    <p class="eyebrow">Sugestão na hora</p>
+    <h2>Descreva seu evento e veja <span class="hl">quem combina</span></h2>
+    <p class="ai-lead">Escreva do seu jeito: tema, público, data, formato e orçamento. Nosso assistente sugere palestrantes da plataforma em segundos.</p>
+    <form class="ai-form" id="ai-form" novalidate>
+      <label for="ai-text" class="sr-only">Descreva seu evento</label>
+      <textarea id="ai-text" maxlength="800" rows="3" placeholder="Ex.: Palestra sobre saúde mental para 150 colaboradores de uma indústria em Serra/ES, em janeiro, presencial, até R$ 3.000."></textarea>
+      <div class="ai-row"><span class="ai-note">Sugestões geradas por IA a partir dos perfis da plataforma. Confira cada perfil antes de pedir orçamento.</span><button class="btn spot" id="ai-go" type="submit">Ver sugestões</button></div>
+    </form>
+    <div id="ai-out" aria-live="polite"></div>
+  </div>
+</section>
+
 <section class="rec" id="indicacao">
   <div class="wrap">
     <div class="lead-intro">
@@ -85,7 +99,7 @@
       <p>Conte como é o seu evento e a nossa equipe responde em até 1 dia útil com 2 ou 3 palestrantes que combinam com o tema, o público e o orçamento.</p>
       <ul role="list">
         <li>Sem custo e sem compromisso</li>
-        <li>Indicações feitas por pessoas, não por algoritmo</li>
+        <li>Curadoria feita pela nossa equipe, não por algoritmo</li>
         <li>Ideal para SIPAT, semanas de RH, convenções e campanhas</li>
       </ul>
     </div>

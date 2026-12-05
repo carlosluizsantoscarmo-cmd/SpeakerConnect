@@ -489,3 +489,18 @@ test("www e http redirecionam para o endereço oficial", async () => {
   assert.equal(canonicalRedirect(new Request("https://www.speakerconnect.com.br/api/x", { method: "POST" })), null);
   assert.equal(canonicalRedirect(new Request("https://speakerconnect.workers.dev/")), null);
 });
+
+test("assistente: catálogo e leitura da resposta da IA", async () => {
+  const { aiCatalog, aiParse } = await import("../worker.js");
+  const rows = [
+    { id: "aaaaaaaa-1111-2222-3333-444444444444", public_name: "Ana", headline: "Saúde mental", categories: ["Saúde Mental"], city: "Serra", uf: "ES", formats: ["online"], fee_from_cents: 150000, bio: "Psicóloga" },
+    { id: "bbbbbbbb-1111-2222-3333-444444444444", public_name: "Bia", categories: ["Vendas"], formats: [] },
+  ];
+  const cat = aiCatalog(rows);
+  assert.match(cat, /id=aaaaaaaa \| nome=Ana/);
+  assert.match(cat, /valor_ref=R\$ 1500/);
+  const out = aiParse('ok {"resumo":"Evento de saúde mental","sugestoes":[{"id":"aaaaaaaa","motivo":"Psicóloga"},{"id":"zzzzzzzz","motivo":"inventado"},{"id":"aaaaaaaa","motivo":"repetido"}]}', rows);
+  assert.equal(out.sugestoes.length, 1);
+  assert.equal(out.sugestoes[0].s.public_name, "Ana");
+  assert.equal(aiParse("sem json", rows), null);
+});

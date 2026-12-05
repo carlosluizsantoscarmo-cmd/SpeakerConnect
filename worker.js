@@ -1416,6 +1416,83 @@ async function indicacaoPost({ request, env, ctx }) {
 }
 
 // ---------- roteador ----------
+
+// ---------- assistente de indicação (IA) ----------
+// A empresa descreve o evento e o Claude sugere até 3 palestrantes aprovados, só da lista da plataforma e sem contatos.
+export const AI_MODEL = "claude-haiku-4-5";
+const AI_LIMIT_IP_HOUR = 6, AI_LIMIT_DAY = 300;
+
+export function aiCatalog(rows) {
+  return rows.map((s) => [
+    "id=" + String(s.id).slice(0, 8),
+    "nome=" + line(s.public_name, 80),
+    "titulo=" + line(s.headline || "", 160),
+    "temas=" + (s.categories || []).join(", "),
+    "local=" + (placeSrv(s) || "-"),
+    "formatos=" + (s.formats || []).join("/"),
+    "valor_ref=" + (s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "sob consulta"),
+    "bio=" + line(String(s.bio || "").replace(/\s+/g, " "), 280),
+  ].join(" | ")).join("\n");
+}
+
+export function aiParse(text, rows) {
+  const m = String(text || "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let o; try { o = JSON.parse(m[0]); } catch { return null; }
+  const byId = {}; rows.forEach((s) => { byId[String(s.id).slice(0, 8)] = s; });
+  const seen = {};
+  const sug = (Array.isArray(o.sugestoes) ? o.sugestoes : []).filter((x) => x && byId[x.id] && !seen[x.id] && (seen[x.id] = 1)).slice(0, 3)
+    .map((x) => ({ s: byId[x.id], motivo: line(String(x.motivo || ""), 260) }));
+  return { resumo: line(String(o.resumo || ""), 400), sugestoes: sug };
+}
+
+const AI_SYSTEM = `Você é o assistente de indicação da SpeakerConnect, um marketplace brasileiro de palestrantes para empresas.
+A empresa descreve um evento e você sugere de 1 a 3 palestrantes da LISTA fornecida que melhor combinem com tema, público, formato (presencial/online), local e orçamento.
+Regras:
+- Sugira SOMENTE palestrantes da lista, usando o id exato. Nunca invente nomes, temas, preços ou experiências que não estejam na lista.
+- Nunca forneça contatos, redes sociais ou formas de contratar por fora da plataforma.
+- Se o pedido não for sobre palestras ou eventos corporativos, ou se ninguém da lista combinar, devolva sugestoes vazio e explique no resumo que a equipe pode indicar pelo formulário "A gente indica".
+- Escreva em português do Brasil, tom profissional e acolhedor, frases curtas.
+- "resumo": 1 ou 2 frases sobre o que você entendeu do evento. "motivo": 1 frase por palestrante, citando o que na lista justifica a escolha.
+Responda APENAS com JSON válido neste formato: {"resumo":"...","sugestoes":[{"id":"xxxxxxxx","motivo":"..."}]}`;
+
+async function assistentePost({ request, env, ctx }) {
+  if (!configured(env) || !env.ANTHROPIC_API_KEY) return json(503, { error: "Assistente indisponível no momento." });
+  if (!originAllowed(request, env)) return json(403, { error: "Origem não permitida." });
+  const b = await readBody(request, 3000);
+  const texto = b && typeof b.texto === "string" ? b.texto.replace(/\s+/g, " ").trim() : "";
+  if (texto.length < 15) return json(400, { error: "Conte um pouco mais sobre o evento: tema, público, data ou formato." });
+  if (texto.length > 800) return json(400, { error: "Descreva o evento em até 800 caracteres." });
+  const ipHash = await sha256hex("sc-ai:" + (request.headers.get("cf-connecting-ip") || "?") + ":" + (env.SUPABASE_URL || ""));
+  const hour = new Date(Date.now() - 3600e3).toISOString(), day = new Date(Date.now() - 86400e3).toISOString();
+  const [mine, all] = await Promise.all([
+    sb(env, `/rest/v1/ai_requests?ip_hash=eq.${ipHash}&created_at=gt.${encodeURIComponent(hour)}&select=id`),
+    sb(env, `/rest/v1/ai_requests?created_at=gt.${encodeURIComponent(day)}&select=id&limit=${AI_LIMIT_DAY + 1}`),
+  ]);
+  if ((mine || []).length >= AI_LIMIT_IP_HOUR) return json(429, { error: "Você fez várias buscas agora há pouco. Tente de novo mais tarde ou peça uma indicação da equipe." });
+  if ((all || []).length >= AI_LIMIT_DAY) return json(429, { error: "O assistente está com muita procura hoje. Peça uma indicação da equipe pelo formulário." });
+  const rows = await publicSpeakers(env, "select=id,public_name,headline,bio,city,uf,categories,formats,fee_from_cents,photo_url,invoice,verified_until&status=eq.approved&order=verified_until.desc.nullslast,updated_at.desc&limit=200");
+  if (!rows || !rows.length) return json(200, { resumo: "", sugestoes: [] });
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: env.AI_MODEL || AI_MODEL, max_tokens: 700, temperature: 0.2,
+      system: [{ type: "text", text: AI_SYSTEM }, { type: "text", text: "LISTA DE PALESTRANTES APROVADOS:\n" + aiCatalog(rows), cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: "Pedido da empresa:\n" + texto }],
+    }),
+  });
+  if (!r.ok) { console.error("anthropic", r.status, (await r.text()).slice(0, 300)); return json(502, { error: "O assistente não conseguiu responder agora. Tente de novo ou peça uma indicação da equipe." }); }
+  const data = await r.json();
+  const out = aiParse((data.content || []).map((c) => c.text || "").join(""), rows);
+  if (!out) return json(502, { error: "O assistente não conseguiu responder agora. Tente de novo ou peça uma indicação da equipe." });
+  later(ctx, sb(env, "/rest/v1/ai_requests", { method: "POST", body: {
+    ip_hash: ipHash, query: texto.slice(0, 500), suggested: out.sugestoes.map((x) => String(x.s.id).slice(0, 8)),
+    tokens_in: data.usage ? (data.usage.input_tokens || 0) + (data.usage.cache_read_input_tokens || 0) + (data.usage.cache_creation_input_tokens || 0) : null,
+    tokens_out: data.usage ? data.usage.output_tokens : null } }).catch((e) => console.error("ai log", e.message)));
+  return json(200, { resumo: out.resumo, sugestoes: out.sugestoes.map((x) => ({ motivo: x.motivo, html: spCard(x.s) })) });
+}
+
 const routes = {
   "/api/mp/config": { GET: mpConfigGet },
   "/api/mp/pagar": { POST: pagarPost },
@@ -1427,6 +1504,7 @@ const routes = {
   "/api/mp-oauth/callback": { GET: oauthCallback },
   "/api/reembolso": { POST: reembolsoPost },
   "/api/indicacao": { POST: indicacaoPost },
+  "/api/assistente": { POST: assistentePost },
 };
 
 // www e http viram o endereço oficial (https://speakerconnect.com.br), para o Google não dividir as páginas em três.
