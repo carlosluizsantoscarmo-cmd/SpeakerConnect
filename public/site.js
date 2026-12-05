@@ -223,7 +223,7 @@
       (s.headline ? '<p class="hl">' + e(s.headline) + "</p>" : "") +
       (cats ? '<div class="tags">' + cats + "</div>" : "") +
       '<div class="where">' + svg("pin", 16) + e((place ? place + " · " : "") + fmtLabel(s)) + (emitsNF(s) ? '<span class="nf">Emite NF</span>' : "") + "</div>" +
-      '<div class="foot"><span class="fee">' + (s.fee_from_cents ? "a partir de<b>" + brl(s.fee_from_cents) + "</b>" : "valor sob consulta") + '</span><span class="go">Ver perfil</span></div></div></a>';
+      '<div class="foot"><span class="fee">' + (s.fee_from_cents ? "a partir de <b>" + brl(s.fee_from_cents) + "</b>" : "valor sob consulta") + '</span><span class="go">Ver perfil</span></div></div></a>';
   }
 
   // ---------- catálogo e temas (página inicial) ----------
@@ -357,7 +357,7 @@
       var photo = safeUrl(s.photo_url), vid = videoEmbed(s.video_url);
       var ask = "/app/#/novo-pedido?p=" + encodeURIComponent(s.id);
       var links = "";
-      var from = s.fee_from_cents ? '<span class="from">Palestras a partir de<b>' + brl(s.fee_from_cents) + "</b></span>" : '<span class="from">Valor<b>sob consulta</b></span>';
+      var from = s.fee_from_cents ? '<span class="from">Palestras a partir de <b>' + brl(s.fee_from_cents) + "</b></span>" : '<span class="from">Valor<b>sob consulta</b></span>';
       var talks = String(s.topics || "").split(/\n+/).map(function (t) { return t.replace(/^[\s•\-–*·\d.)]+/, "").trim(); }).filter(Boolean);
       root.innerHTML =
         '<div class="prof-top"><div class="wrap"><div class="ph">' + (photo ? '<img src="' + e(photo) + '" alt="Foto de ' + e(s.public_name) + '">' : '<div class="mono" aria-hidden="true">' + e(initials(s.public_name)) + "</div>") + "</div>" +

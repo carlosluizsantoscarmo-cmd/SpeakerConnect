@@ -585,6 +585,12 @@
   // Palestrantes fora do Brasil: o código do país fica no campo uf (2 letras) e o repasse é feito pela equipe.
   var ABROAD = { PT: "Portugal" };
   function isAbroad(s) { return !!(s && ABROAD[s.uf]); }
+  // Nome todo em maiúsculas ou minúsculas vira "Maria de Souza" (as partículas de/da/do/dos/das/e ficam minúsculas).
+  function niceName(n) {
+    n = String(n || "").trim().replace(/\s+/g, " ");
+    if (!n || (n !== n.toUpperCase() && n !== n.toLowerCase())) return n;
+    return n.toLowerCase().split(" ").map(function (w, i) { return i && /^(de|da|do|das|dos|e)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  }
   function ufSelect(id, cur, abroad) {
     return '<select id="' + id + '"><option value="">UF</option>' + UFS.map(function (u) { return "<option" + (u === cur ? " selected" : "") + ">" + u + "</option>"; }).join("") +
       (abroad ? '<optgroup label="Fora do Brasil">' + Object.keys(ABROAD).map(function (k) { return '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + ABROAD[k] + "</option>"; }).join("") + "</optgroup>" : "") + "</select>";
@@ -1099,7 +1105,7 @@
         return {
           error: val("pn").length < 2 ? "Informe o nome público." : !formats.length ? "Escolha pelo menos um formato." : (val("fe") && !(fee > 0)) ? "Confira o valor de referência. Ex.: 3.500,00"
             : !videoOk(val("vd")) ? "O link do vídeo precisa ser do YouTube ou do Vimeo. Links do Instagram e de outras redes não aparecem no perfil." : null,
-          data: { public_name: val("pn"), headline: val("hl") || null, bio: val("bi") || null, topics: val("tp") || null, categories: catsOn, formats: formats,
+          data: { public_name: niceName(val("pn")), headline: val("hl") || null, bio: val("bi") || null, topics: val("tp") || null, categories: catsOn, formats: formats,
                   city: val("ci") || null, uf: val("uf") || null, fee_from_cents: fee || null, video_url: https(val("vd")), invoice: val("nf") || null }
         };
       }

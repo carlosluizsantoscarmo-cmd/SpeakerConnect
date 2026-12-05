@@ -859,7 +859,7 @@ export function speakerBody(html, s) {
     '<div class="tags">' + (s.categories || []).map((c) => '<span class="tag">' + escHtml(c) + "</span>").join("") + "</div>" +
     '<div class="facts"><span>Atende<b>' + escHtml(fmtLabelSrv(s.formats)) + "</b></span>" + (place ? "<span>Base<b>" + escHtml(place) + "</b></span>" : "") +
     (s.invoice ? "<span>Nota fiscal<b>" + (s.invoice === "rpa" ? "Recibo de autônomo (RPA)" : "Emite NF") + "</b></span>" : "") + "</div>" +
-    `<div class="cta"><a class="btn spot" href="${ask}">Pedir orçamento</a>` + (s.fee_from_cents ? '<span class="from">Palestras a partir de<b>' + brlPlain(s.fee_from_cents) + "</b></span>" : '<span class="from">Valor<b>sob consulta</b></span>') + "</div></div></div></div>" +
+    `<div class="cta"><a class="btn spot" href="${ask}">Pedir orçamento</a>` + (s.fee_from_cents ? '<span class="from">Palestras a partir de <b>' + brlPlain(s.fee_from_cents) + "</b></span>" : '<span class="from">Valor<b>sob consulta</b></span>') + "</div></div></div></div>" +
     '<div class="prof-body"><div class="wrap"><div>' +
     (s.bio ? '<div class="blk"><h2>Sobre</h2><div class="bio">' + escHtml(s.bio) + "</div></div>" : "") +
     (talks.length ? '<div class="blk"><h2>Palestras</h2><div class="talks">' + talks.map((t) => '<div class="talk">' + escHtml(t) + "</div>").join("") + "</div></div>" : "") +
@@ -923,7 +923,7 @@ function spCard(s) {
     `<div class="bd"><h3>${escHtml(s.public_name)}</h3>` + (s.headline ? `<p class="hl">${escHtml(clip(s.headline, 160))}</p>` : "") +
     ((s.categories || []).length ? '<div class="tags">' + s.categories.slice(0, 2).map((c) => '<span class="tag">' + escHtml(c) + "</span>").join("") + "</div>" : "") +
     `<div class="where">${escHtml((place ? place + " · " : "") + fmtLabelSrv(s.formats))}` + (s.invoice === "cnpj" || s.invoice === "mei" ? '<span class="nf">Emite NF</span>' : "") + "</div>" +
-    `<div class="foot"><span class="fee">${s.fee_from_cents ? "a partir de<b>" + brlPlain(s.fee_from_cents) + "</b>" : "valor sob consulta"}</span><span class="go">Ver perfil</span></div></div></a>`;
+    `<div class="foot"><span class="fee">${s.fee_from_cents ? "a partir de <b>" + brlPlain(s.fee_from_cents) + "</b>" : "valor sob consulta"}</span><span class="go">Ver perfil</span></div></div></a>`;
 }
 
 export function themeHtml(kind, cats, rows, theme) {
