@@ -585,6 +585,23 @@
   // Palestrantes fora do Brasil: o código do país fica no campo uf (2 letras) e o repasse é feito pela equipe.
   var ABROAD = { PT: "Portugal" };
   function isAbroad(s) { return !!(s && ABROAD[s.uf]); }
+  // Google Ads: conta o pedido de orçamento como conversão (visita virtual a /orcamento-enviado).
+  // A tag só é carregada aqui, no momento do pedido; a política de privacidade já cobre o uso.
+  function adsConversion(kind) {
+    try {
+      if (!window.gtag) {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        var sc = document.createElement("script"); sc.async = true;
+        sc.src = "https://www.googletagmanager.com/gtag/js?id=AW-18588382651";
+        document.head.appendChild(sc);
+        window.gtag("js", new Date());
+      }
+      window.gtag("config", "AW-18588382651", { send_page_view: false });
+      window.gtag("event", "page_view", { send_to: "AW-18588382651", page_location: "https://speakerconnect.com.br/orcamento-enviado?tipo=" + kind, page_title: "Pedido de orçamento enviado" });
+    } catch (x) {}
+  }
+
   // Nome todo em maiúsculas ou minúsculas vira "Maria de Souza" (as partículas de/da/do/dos/das/e ficam minúsculas).
   function niceName(n) {
     n = String(n || "").trim().replace(/\s+/g, " ");
@@ -640,6 +657,7 @@
           busy(btn, false);
           if (r.error) { logBlocked(r.error, "pedido", [title, val("ms")].join("\n")); return fail(friendly(r.error)); }
           toast("Pedido enviado. Avisamos o palestrante.");
+          adsConversion("orcamento");
           go("#/pedido?id=" + r.data.id);
         });
       };
