@@ -1521,22 +1521,33 @@ function aiLog(env, ctx, key, query, usage) {
 
 // Sinais objetivos de um perfil que precisa de ajuste (antes de aprovar).
 const CONTACT_RE = /(\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}|[\w.+-]+@[\w-]+\.[\w.]+|instagram\.com|linkedin\.com|wa\.me|whats\s?app|@[a-z0-9_.]{3,}|https?:\/\//i;
-export function profileFlags(s) {
-  const f = [];
+// Verificações objetivas do perfil. "fix" = precisa corrigir antes de aprovar; "tip" = sugestão de melhoria.
+export function profileCheck(s) {
+  const fix = [], tip = [];
   const caps = (t) => t && t.length > 6 && t === t.toUpperCase() && /[A-ZÀ-Ú]/.test(t);
-  if (!s.photo_url) f.push("Sem foto de perfil.");
-  if (caps(s.public_name)) f.push("Nome todo em letras maiúsculas.");
-  if (!s.headline) f.push("Sem título."); else if (caps(s.headline)) f.push("Título todo em letras maiúsculas.");
+  if (!s.photo_url) fix.push("Sem foto de perfil.");
+  if (CONTACT_RE.test([s.headline, s.bio, s.topics].join(" "))) fix.push("Possível contato (telefone, e-mail, @ ou link) no título, na apresentação ou nos temas.");
+  if (!s.headline) fix.push("Sem título.");
+  if (!(s.categories || []).length) fix.push("Nenhum tema marcado.");
+  if (!(s.formats || []).length) fix.push("Nenhum formato marcado (presencial ou online).");
+  if (!s.city || !s.uf) fix.push("Cidade ou estado em branco.");
   const bio = String(s.bio || "").trim();
-  if (bio.length < 300) f.push(`Apresentação curta (${bio.length} caracteres; o ideal é a partir de 300).`);
-  if (CONTACT_RE.test([s.headline, s.bio, s.topics].join(" "))) f.push("Possível contato (telefone, e-mail, @ ou link) no título, na apresentação ou nos temas.");
-  if (!(s.categories || []).length) f.push("Nenhum tema marcado.");
-  if (!(s.formats || []).length) f.push("Nenhum formato marcado (presencial ou online).");
-  if (!s.city || !s.uf) f.push("Cidade ou estado em branco.");
-  if (!s.fee_from_cents) f.push("Sem valor de referência.");
-  else if (s.fee_from_cents < 20000 || s.fee_from_cents > 5000000) f.push(`Valor de referência fora do comum (R$ ${Math.round(s.fee_from_cents / 100)}).`);
-  if (!s.video_url) f.push("Sem vídeo (não é obrigatório, mas ajuda muito).");
-  return f;
+  if (bio.length < 120) fix.push(`Apresentação muito curta (${bio.length} caracteres).`);
+  else if (bio.length < 300) tip.push(`Apresentação curta (${bio.length} caracteres; o ideal é a partir de 300).`);
+  if (caps(s.public_name)) tip.push("Nome todo em letras maiúsculas.");
+  if (caps(s.headline)) tip.push("Título todo em letras maiúsculas.");
+  if (!s.fee_from_cents) tip.push("Sem valor de referência.");
+  else if (s.fee_from_cents < 20000 || s.fee_from_cents > 5000000) tip.push(`Valor de referência fora do comum (R$ ${Math.round(s.fee_from_cents / 100)}).`);
+  if (!s.video_url) tip.push("Sem vídeo (não é obrigatório, mas ajuda muito).");
+  return { fix, tip };
+}
+export function profileFlags(s) { const c = profileCheck(s); return c.fix.concat(c.tip); }
+
+// Remove observações da IA que só repetem as verificações automáticas.
+const FLAG_TOPICS = [[/foto/i, /foto/i], [/v[íi]deo/i, /v[íi]deo/i], [/apresenta/i, /(caracteres|curta|abaixo do ideal|mais longa|extens)/i], [/valor/i, /(valor|cach[eê]|pre[çc]o)/i], [/mai[úu]scul/i, /mai[úu]scul/i], [/contato/i, /(contato|telefone|e-?mail|whats)/i]];
+export function dropRepeats(points, flags) {
+  const on = FLAG_TOPICS.filter(([f]) => flags.some((x) => f.test(x))).map(([, r]) => r);
+  return points.filter((p) => !on.some((r) => r.test(p)));
 }
 
 const AI_PROFILE = `Você ajuda palestrantes brasileiros a melhorar o perfil na SpeakerConnect, um marketplace onde RHs e SESMTs contratam palestras.
@@ -1568,10 +1579,14 @@ async function iaPerfilPost({ request, env, ctx }) {
 }
 
 const AI_REVIEW = `Você revisa cadastros de palestrantes para a equipe da SpeakerConnect antes da aprovação.
-Avalie se o perfil está bom para ser mostrado a empresas (RHs, SESMTs). Considere: clareza do título, qualidade e coerência da apresentação, se os temas marcados combinam com o texto, sinais de perfil falso ou incoerente, contatos escondidos no texto, erros de português graves.
-Você recebe também uma lista de verificações automáticas; não as repita, só acrescente o que perceber além delas.
+Avalie se o perfil está bom para ser mostrado a empresas (RHs, SESMTs): clareza do título, qualidade e coerência da apresentação, se os temas marcados combinam com o texto e com as palestras, sinais de perfil falso ou incoerente, erros de português.
+Você recebe verificações automáticas (foto, tamanho da apresentação, vídeo, valor, contatos, letras maiúsculas). NÃO comente nenhum desses assuntos: a equipe já vê essas verificações. Fale só do conteúdo.
+Nota:
+- "boa": pode aprovar; só há sugestões de melhoria.
+- "ajustar": há algo que precisa ser corrigido antes de aparecer para empresas (itens em "Precisa corrigir" ou problema sério de conteúdo).
+- "reprovar": perfil falso, incoerente, ofensivo ou que não é de palestrante.
 Responda APENAS com JSON:
-{"nota":"boa|ajustar|reprovar","pontos":["até 5 observações curtas para a equipe"],"mensagem":"texto educado, em português, com no máximo 550 caracteres, para enviar ao palestrante pedindo os ajustes necessários (vazio se a nota for boa)"}`;
+{"nota":"boa|ajustar|reprovar","fortes":["até 3 pontos fortes, curtos"],"melhorar":["até 3 melhorias de conteúdo, curtas e concretas; vazio se não houver"],"mensagem":"texto educado em português, até 550 caracteres, para o palestrante, com os ajustes e sugestões mais importantes (incluindo as verificações automáticas), começando por 'Olá, <primeiro nome>!'"}`;
 
 async function iaRevisaoPost({ request, env, ctx }) {
   if (!configured(env) || !env.ANTHROPIC_API_KEY) return json(503, { error: "Recurso indisponível no momento." });
@@ -1582,14 +1597,21 @@ async function iaRevisaoPost({ request, env, ctx }) {
   if (!UUID.test(id)) return json(400, { error: "Palestrante inválido." });
   const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=public_name,headline,bio,topics,categories,formats,city,uf,fee_from_cents,photo_url,video_url,instagram,linkedin`);
   if (!s) return json(404, { error: "Palestrante não encontrado." });
-  const flags = profileFlags(s);
-  const user = `Verificações automáticas:\n${flags.map((x) => "- " + x).join("\n") || "- nenhuma"}\n\nPerfil:\nNome: ${s.public_name}\nTítulo: ${s.headline || "-"}\nTemas: ${(s.categories || []).join(", ")}\nFormatos: ${(s.formats || []).join(", ")}\nLocal: ${placeSrv(s) || "-"}\nValor de referência: ${s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "-"}\nVídeo: ${s.video_url ? "sim" : "não"}\nApresentação: ${s.bio || "-"}\nPalestras: ${s.topics || "-"}`;
+  const { fix, tip } = profileCheck(s);
+  const flags = fix.concat(tip);
+  const list = (a) => (a.length ? a.map((x) => "- " + x).join("\n") : "- nada");
+  const user = `Verificações automáticas\nPrecisa corrigir:\n${list(fix)}\nSugestões:\n${list(tip)}\n\nPerfil:\nNome: ${s.public_name}\nTítulo: ${s.headline || "-"}\nTemas: ${(s.categories || []).join(", ")}\nFormatos: ${(s.formats || []).join(", ")}\nLocal: ${placeSrv(s) || "-"}\nValor de referência: ${s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "-"}\nVídeo: ${s.video_url ? "sim" : "não"}\nApresentação: ${s.bio || "-"}\nPalestras: ${s.topics || "-"}`;
   const r = await claude(env, AI_REVIEW, user, 900);
   aiLog(env, ctx, "admin:" + me.id, "revisao " + id.slice(0, 8), r && r.usage);
+  const arr = (k) => (r && Array.isArray(r.o[k]) ? dropRepeats(r.o[k].map((x) => line(x, 300)).filter(Boolean), flags).slice(0, 3) : []);
+  let nota = r ? String(r.o.nota || "") : "";
+  if (fix.length && nota === "boa") nota = "ajustar";
+  const melhorar = arr("melhorar");
   return json(200, {
-    flags,
-    nota: r ? String(r.o.nota || "") : "",
-    pontos: r && Array.isArray(r.o.pontos) ? r.o.pontos.slice(0, 5).map((x) => line(x, 300)) : [],
+    flags, fix, tip, nota,
+    fortes: arr("fortes"),
+    melhorar,
+    pontos: melhorar,
     mensagem: r ? String(r.o.mensagem || "").slice(0, 600) : "",
     ia: !!r,
   });

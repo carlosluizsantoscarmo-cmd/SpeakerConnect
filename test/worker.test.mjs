@@ -514,3 +514,13 @@ test("revisão: sinais objetivos do perfil", async () => {
   assert.ok(bad.some((x) => /contato/.test(x)));
   assert.ok(bad.some((x) => /fora do comum/.test(x)));
 });
+
+test("revisão: separa correções de sugestões e tira repetições da IA", async () => {
+  const { profileCheck, dropRepeats } = await import("../worker.js");
+  const c = profileCheck({ public_name: "Cleliane de Oliveira", headline: "Saúde mental", bio: "x".repeat(237), categories: ["Saúde Mental"], formats: ["online"], city: "Bragança Paulista", uf: "SP", fee_from_cents: 150000, photo_url: "https://a" });
+  assert.deepEqual(c.fix, []);
+  assert.equal(c.tip.length, 2);
+  const flags = c.fix.concat(c.tip);
+  const out = dropRepeats(["Apresentação abaixo do ideal (237 vs 300+ caracteres)", "Sem vídeo de apresentação", "Títulos das palestras alinhados com os temas"], flags);
+  assert.deepEqual(out, ["Títulos das palestras alinhados com os temas"]);
+});
