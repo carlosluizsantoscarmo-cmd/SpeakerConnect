@@ -478,3 +478,14 @@ test("palestrante fora do Brasil mostra o país", async () => {
   assert.equal(placeSrv({ city: "Lisboa", uf: "PT" }), "Lisboa, Portugal");
   assert.equal(placeSrv({ city: "Serra", uf: "ES" }), "Serra/ES");
 });
+
+test("www e http redirecionam para o endereço oficial", async () => {
+  const { canonicalRedirect } = await import("../worker.js");
+  const r1 = canonicalRedirect(new Request("http://www.speakerconnect.com.br/sobre?x=1"));
+  assert.equal(r1.status, 301);
+  assert.equal(r1.headers.get("Location"), "https://speakerconnect.com.br/sobre?x=1");
+  assert.equal(canonicalRedirect(new Request("http://speakerconnect.com.br/")).headers.get("Location"), "https://speakerconnect.com.br/");
+  assert.equal(canonicalRedirect(new Request("https://speakerconnect.com.br/")), null);
+  assert.equal(canonicalRedirect(new Request("https://www.speakerconnect.com.br/api/x", { method: "POST" })), null);
+  assert.equal(canonicalRedirect(new Request("https://speakerconnect.workers.dev/")), null);
+});

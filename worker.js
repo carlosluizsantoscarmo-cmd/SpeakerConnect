@@ -1296,8 +1296,20 @@ const routes = {
   "/api/indicacao": { POST: indicacaoPost },
 };
 
+// www e http viram o endereço oficial (https://speakerconnect.com.br), para o Google não dividir as páginas em três.
+export function canonicalRedirect(request) {
+  const u = new URL(request.url);
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const host = u.hostname.toLowerCase();
+  if (host !== "speakerconnect.com.br" && host !== "www.speakerconnect.com.br") return null;
+  if (host === "speakerconnect.com.br" && u.protocol === "https:") return null;
+  return new Response(null, { status: 301, headers: { Location: "https://speakerconnect.com.br" + u.pathname + u.search } });
+}
+
 export default {
   async fetch(request, env, ctx) {
+    const canon = canonicalRedirect(request);
+    if (canon) return canon;
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/api/")) {
       const r = routes[pathname];
