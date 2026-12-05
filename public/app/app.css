@@ -188,3 +188,9 @@ nav.bottom .side-brand,.side-brand,.side-foot{display:none}
 .pklist li span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pklist small{font-size:13px}
 #pkcard > button{margin-top:14px}
+/* ajuda da IA no perfil */
+.ai-help{margin:10px 0 4px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ai-help .hint{margin:0}
+#aiprev{width:100%}
+.ai-prev{background:#FFF8E6;border-color:#F5D58A;margin-top:6px}
+.ai-prev p{margin:6px 0;line-height:1.5}

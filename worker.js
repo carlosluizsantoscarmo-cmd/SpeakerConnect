@@ -1494,6 +1494,107 @@ async function assistentePost({ request, env, ctx }) {
   return json(200, { resumo: out.resumo, sugestoes: out.sugestoes.map((x) => ({ motivo: x.motivo, html: spCard(x.s) })) });
 }
 
+
+// ---------- IA para palestrantes e equipe ----------
+async function claude(env, system, user, maxTokens = 900) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: env.AI_MODEL || AI_MODEL, max_tokens: maxTokens, temperature: 0.3, system, messages: [{ role: "user", content: user }] }),
+  });
+  if (!r.ok) { console.error("anthropic", r.status, (await r.text()).slice(0, 300)); return null; }
+  const d = await r.json();
+  const text = (d.content || []).map((c) => c.text || "").join("");
+  const m = text.match(/\{[\s\S]*\}/);
+  let o = null; try { o = m ? JSON.parse(m[0]) : null; } catch { o = null; }
+  return o ? { o, usage: d.usage || {} } : null;
+}
+async function aiQuota(env, key, perDay) {
+  const day = new Date(Date.now() - 86400e3).toISOString();
+  const rows = await sb(env, `/rest/v1/ai_requests?ip_hash=eq.${key}&created_at=gt.${encodeURIComponent(day)}&select=id&limit=${perDay + 1}`);
+  return (rows || []).length < perDay;
+}
+function aiLog(env, ctx, key, query, usage) {
+  later(ctx, sb(env, "/rest/v1/ai_requests", { method: "POST", body: { ip_hash: key, query: String(query).slice(0, 500),
+    tokens_in: usage ? (usage.input_tokens || 0) : null, tokens_out: usage ? usage.output_tokens : null } }).catch((e) => console.error("ai log", e.message)));
+}
+
+// Sinais objetivos de um perfil que precisa de ajuste (antes de aprovar).
+const CONTACT_RE = /(\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}|[\w.+-]+@[\w-]+\.[\w.]+|instagram\.com|linkedin\.com|wa\.me|whats\s?app|@[a-z0-9_.]{3,}|https?:\/\//i;
+export function profileFlags(s) {
+  const f = [];
+  const caps = (t) => t && t.length > 6 && t === t.toUpperCase() && /[A-ZÀ-Ú]/.test(t);
+  if (!s.photo_url) f.push("Sem foto de perfil.");
+  if (caps(s.public_name)) f.push("Nome todo em letras maiúsculas.");
+  if (!s.headline) f.push("Sem título."); else if (caps(s.headline)) f.push("Título todo em letras maiúsculas.");
+  const bio = String(s.bio || "").trim();
+  if (bio.length < 300) f.push(`Apresentação curta (${bio.length} caracteres; o ideal é a partir de 300).`);
+  if (CONTACT_RE.test([s.headline, s.bio, s.topics].join(" "))) f.push("Possível contato (telefone, e-mail, @ ou link) no título, na apresentação ou nos temas.");
+  if (!(s.categories || []).length) f.push("Nenhum tema marcado.");
+  if (!(s.formats || []).length) f.push("Nenhum formato marcado (presencial ou online).");
+  if (!s.city || !s.uf) f.push("Cidade ou estado em branco.");
+  if (!s.fee_from_cents) f.push("Sem valor de referência.");
+  else if (s.fee_from_cents < 20000 || s.fee_from_cents > 5000000) f.push(`Valor de referência fora do comum (R$ ${Math.round(s.fee_from_cents / 100)}).`);
+  if (!s.video_url) f.push("Sem vídeo (não é obrigatório, mas ajuda muito).");
+  return f;
+}
+
+const AI_PROFILE = `Você ajuda palestrantes brasileiros a melhorar o perfil na SpeakerConnect, um marketplace onde RHs e SESMTs contratam palestras.
+Reescreva o TÍTULO e a APRESENTAÇÃO do palestrante para ficarem claros, profissionais e atraentes para empresas.
+Regras:
+- Use SOMENTE as informações fornecidas. Não invente formações, cargos, números, prêmios, clientes ou experiências.
+- Remova qualquer contato (telefone, e-mail, @, links, WhatsApp).
+- Mantenha a mesma pessoa gramatical do texto original (primeira ou terceira pessoa).
+- Título: uma frase de até 110 caracteres sobre o que a palestra entrega, sem nome e sem letras todas maiúsculas.
+- Apresentação: de 500 a 1.200 caracteres, em 2 ou 3 parágrafos curtos: trajetória, temas e formato, o que a plateia leva.
+- Português do Brasil, sem exageros, sem emojis.
+Responda APENAS com JSON: {"headline":"...","bio":"..."}`;
+
+async function iaPerfilPost({ request, env, ctx }) {
+  if (!configured(env) || !env.ANTHROPIC_API_KEY) return json(503, { error: "Recurso indisponível no momento." });
+  const me = await currentUser(request, env);
+  if (!me || (me.profile.role !== "speaker" && me.profile.role !== "admin")) return json(401, { error: "Entre na sua conta de palestrante." });
+  const b = await readBody(request, 9000);
+  if (!b) return json(400, { error: "Pedido inválido." });
+  const bio = line(b.bio, 4000), headline = line(b.headline, 200), topics = line(b.topics, 1500);
+  if ((bio + headline + topics).replace(/\s/g, "").length < 40) return json(400, { error: "Escreva pelo menos algumas frases sobre você e suas palestras para a IA ter de onde partir." });
+  const key = "user:" + me.id;
+  if (!(await aiQuota(env, key, 10))) return json(429, { error: "Você já usou a ajuda da IA 10 vezes hoje. Tente amanhã." });
+  const user = `Nome: ${line(b.name, 100)}\nTemas marcados: ${(Array.isArray(b.categories) ? b.categories : []).map((c) => line(c, 60)).join(", ")}\nTítulo atual: ${headline || "(vazio)"}\nApresentação atual: ${bio || "(vazia)"}\nPalestras e temas: ${topics || "(vazio)"}`;
+  const r = await claude(env, AI_PROFILE, user, 1200);
+  if (!r || !r.o.headline || !r.o.bio) return json(502, { error: "A IA não conseguiu responder agora. Tente de novo em instantes." });
+  aiLog(env, ctx, key, "perfil", r.usage);
+  return json(200, { headline: line(r.o.headline, 120), bio: String(r.o.bio).slice(0, 4000) });
+}
+
+const AI_REVIEW = `Você revisa cadastros de palestrantes para a equipe da SpeakerConnect antes da aprovação.
+Avalie se o perfil está bom para ser mostrado a empresas (RHs, SESMTs). Considere: clareza do título, qualidade e coerência da apresentação, se os temas marcados combinam com o texto, sinais de perfil falso ou incoerente, contatos escondidos no texto, erros de português graves.
+Você recebe também uma lista de verificações automáticas; não as repita, só acrescente o que perceber além delas.
+Responda APENAS com JSON:
+{"nota":"boa|ajustar|reprovar","pontos":["até 5 observações curtas para a equipe"],"mensagem":"texto educado, em português, com no máximo 550 caracteres, para enviar ao palestrante pedindo os ajustes necessários (vazio se a nota for boa)"}`;
+
+async function iaRevisaoPost({ request, env, ctx }) {
+  if (!configured(env) || !env.ANTHROPIC_API_KEY) return json(503, { error: "Recurso indisponível no momento." });
+  const me = await currentUser(request, env);
+  if (!me || me.profile.role !== "admin") return json(403, { error: "Somente a equipe." });
+  const b = await readBody(request, 500);
+  const id = b && typeof b.id === "string" ? b.id : "";
+  if (!UUID.test(id)) return json(400, { error: "Palestrante inválido." });
+  const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=public_name,headline,bio,topics,categories,formats,city,uf,fee_from_cents,photo_url,video_url,instagram,linkedin`);
+  if (!s) return json(404, { error: "Palestrante não encontrado." });
+  const flags = profileFlags(s);
+  const user = `Verificações automáticas:\n${flags.map((x) => "- " + x).join("\n") || "- nenhuma"}\n\nPerfil:\nNome: ${s.public_name}\nTítulo: ${s.headline || "-"}\nTemas: ${(s.categories || []).join(", ")}\nFormatos: ${(s.formats || []).join(", ")}\nLocal: ${placeSrv(s) || "-"}\nValor de referência: ${s.fee_from_cents ? "R$ " + Math.round(s.fee_from_cents / 100) : "-"}\nVídeo: ${s.video_url ? "sim" : "não"}\nApresentação: ${s.bio || "-"}\nPalestras: ${s.topics || "-"}`;
+  const r = await claude(env, AI_REVIEW, user, 900);
+  aiLog(env, ctx, "admin:" + me.id, "revisao " + id.slice(0, 8), r && r.usage);
+  return json(200, {
+    flags,
+    nota: r ? String(r.o.nota || "") : "",
+    pontos: r && Array.isArray(r.o.pontos) ? r.o.pontos.slice(0, 5).map((x) => line(x, 300)) : [],
+    mensagem: r ? String(r.o.mensagem || "").slice(0, 600) : "",
+    ia: !!r,
+  });
+}
+
 const routes = {
   "/api/mp/config": { GET: mpConfigGet },
   "/api/mp/pagar": { POST: pagarPost },
@@ -1506,6 +1607,8 @@ const routes = {
   "/api/reembolso": { POST: reembolsoPost },
   "/api/indicacao": { POST: indicacaoPost },
   "/api/assistente": { POST: assistentePost },
+  "/api/ia/perfil": { POST: iaPerfilPost },
+  "/api/ia/revisao": { POST: iaRevisaoPost },
 };
 
 // www e http viram o endereço oficial (https://speakerconnect.com.br), para o Google não dividir as páginas em três.

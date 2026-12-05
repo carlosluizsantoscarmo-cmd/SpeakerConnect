@@ -504,3 +504,13 @@ test("assistente: catálogo e leitura da resposta da IA", async () => {
   assert.equal(out.sugestoes[0].s.public_name, "Ana");
   assert.equal(aiParse("sem json", rows), null);
 });
+
+test("revisão: sinais objetivos do perfil", async () => {
+  const { profileFlags } = await import("../worker.js");
+  const ok = profileFlags({ public_name: "Ana Souza", headline: "Saúde mental no trabalho", bio: "x".repeat(400), categories: ["Saúde Mental"], formats: ["online"], city: "Serra", uf: "ES", fee_from_cents: 150000, photo_url: "https://a", video_url: "https://youtu.be/x" });
+  assert.deepEqual(ok, []);
+  const bad = profileFlags({ public_name: "ANA SOUZA", bio: "fale comigo no @ana.palestras", categories: [], formats: [], fee_from_cents: 5000 });
+  assert.ok(bad.some((x) => /maiúsculas/.test(x)));
+  assert.ok(bad.some((x) => /contato/.test(x)));
+  assert.ok(bad.some((x) => /fora do comum/.test(x)));
+});

@@ -1067,6 +1067,7 @@
         '<label for="pn">Nome público</label><input id="pn" maxlength="100" value="' + e(s.public_name || "") + '">' +
         '<label for="hl">Título <span class="opt">(uma frase sobre o que você entrega)</span></label><input id="hl" maxlength="120" value="' + e(s.headline || "") + '" placeholder="Ex.: Segurança do trabalho que as equipes levam para casa">' +
         '<label for="bi">Apresentação</label><textarea id="bi" maxlength="4000" style="min-height:160px" placeholder="Sua trajetória, experiência e o que a plateia leva da palestra.">' + e(s.bio || "") + "</textarea><p class=\"hint\" id=\"bic\"></p>" +
+        '<div class="ai-help"><button type="button" class="btn slim ghost" id="aiimp">✨ Melhorar título e apresentação com IA</button><span class="hint">A IA reescreve com base no que você escreveu. Você revisa antes de salvar.</span><div id="aiprev"></div></div>' +
         '<label for="tp">Palestras e temas <span class="opt">(opcional)</span></label><textarea id="tp" maxlength="1500" placeholder="Uma palestra por linha">' + e(s.topics || "") + "</textarea></div>" +
         '<div class="card"><label style="margin-top:0">Temas <span class="opt">(até 5)</span></label><div class="chips" id="cats">' +
         cats.map(function (c) { return '<label><input type="checkbox" value="' + e(c) + '"' + ((s.categories || []).indexOf(c) > -1 ? " checked" : "") + ">" + e(c) + "</label>"; }).join("") + "</div>" +
@@ -1085,6 +1086,18 @@
         (s.status === "draft" || s.status === "rejected" ? '<button class="full spot" type="button" id="submit">Salvar e enviar para análise</button>' : "") +
         "</form>";
       shell(html, "perfil", head);
+      $("aiimp").onclick = function () {
+        var b = this, out = $("aiprev");
+        var catsNow = Array.prototype.map.call($("cats").querySelectorAll("input:checked"), function (i) { return i.value; });
+        busy(b, true, "Escrevendo…"); out.innerHTML = "";
+        api("/api/ia/perfil", "POST", { name: val("pn"), headline: val("hl"), bio: val("bi"), topics: val("tp"), categories: catsNow }).then(function (d) {
+          busy(b, false);
+          out.innerHTML = '<div class="card ai-prev"><p class="small muted" style="margin:0 0 6px">Sugestão da IA (confira se está tudo certo):</p><p><b>' + e(d.headline) + '</b></p><p style="white-space:pre-line">' + e(d.bio) + '</p>' +
+            '<div class="row" style="gap:8px;margin-top:10px"><button type="button" class="btn slim" id="aiuse">Usar este texto</button><button type="button" class="btn slim ghost" id="aino">Descartar</button></div></div>';
+          $("aiuse").onclick = function () { $("hl").value = d.headline; $("bi").value = d.bio; count(); out.innerHTML = '<p class="hint">Texto aplicado. Revise e toque em Salvar para gravar.</p>'; $("hl").scrollIntoView({ block: "center" }); };
+          $("aino").onclick = function () { out.innerHTML = ""; };
+        }).catch(function (err) { busy(b, false); out.innerHTML = '<div class="err">' + e(err.message) + "</div>"; });
+      };
       function count() { var n = val("bi").length; $("bic").textContent = n < 80 ? "Faltam " + (80 - n) + " letras para o mínimo." : n + " letras."; }
       $("bi").oninput = count; count();
       var vdTip = $("vdh").innerHTML;

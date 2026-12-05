@@ -300,6 +300,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         '<td><div class="acts">' +
         (s.status !== "approved" && s.status !== "draft" ? '<button class="ok" data-a="approve" data-id="' + s.id + '">Aprovar</button>' : "") +
         (s.status === "pending" ? '<button class="bad" data-a="reject" data-id="' + s.id + '">Pedir ajustes</button>' : "") +
+        (s.status !== "draft" ? '<button class="ghost" data-a="aireview" data-id="' + s.id + '">Revisar com IA</button>' : "") +
         (s.status === "approved" ? '<a class="btn ghost" style="padding:6px 12px;font-size:13px;color:var(--ink)" href="/palestrante.html?id=' + s.id + '" target="_blank">Ver página</a><button class="bad" data-a="suspend" data-id="' + s.id + '">Suspender</button>' : "") +
         (s.status === "approved" && !verified(s) ? '<button class="ghost" data-a="seal" data-id="' + s.id + '">Dar selo</button>' : "") +
         (verified(s) ? '<button class="ghost" data-a="unseal" data-id="' + s.id + '">Tirar selo</button>' : "") +
@@ -336,6 +337,21 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
           .then(function (t) { if (t !== null) up({ status: "approved", review_note: null }, s.public_name + " aprovado."); });
       }
       return up({ status: "approved", review_note: null }, s.public_name + " aprovado. Ele recebe um e-mail.");
+    }
+    if (a === "aireview") {
+      btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Revisando…";
+      return api("/api/ia/revisao", { id: id }).then(function (r) {
+        btn.disabled = false; btn.textContent = t0;
+        var nota = { boa: "Perfil bom para aprovar", ajustar: "Precisa de ajustes", reprovar: "Recomenda não aprovar" }[r.nota] || (r.ia ? "Revisão concluída" : "Só verificações automáticas (IA indisponível)");
+        var txt = nota + "\n\n" + (r.flags.length ? "Verificações:\n- " + r.flags.join("\n- ") + "\n\n" : "Verificações: tudo certo.\n\n") + (r.pontos.length ? "Observações da IA:\n- " + r.pontos.join("\n- ") : "");
+        if (s.status === "pending" && (r.mensagem || r.flags.length)) {
+          var p = ask("Revisão de " + s.public_name, txt + "\n\nSe quiser pedir ajustes, revise a mensagem abaixo e envie:", "Mensagem para o palestrante", "Pedir ajustes");
+          $("dlgx").value = r.mensagem || ""; $("dlgp").style.whiteSpace = "pre-line";
+          return p.then(function (msg) { $("dlgp").style.whiteSpace = ""; if (msg) up({ status: "rejected", review_note: msg }, "Pedido de ajustes enviado."); });
+        }
+        $("dlgp").style.whiteSpace = "pre-line";
+        return ask("Revisão de " + s.public_name, txt, null, "Fechar").then(function () { $("dlgp").style.whiteSpace = ""; });
+      }).catch(function (err) { btn.disabled = false; btn.textContent = t0; toast("Erro: " + err.message); });
     }
     if (a === "reject") return ask("Pedir ajustes", "Explique o que o palestrante precisa mudar. Ele recebe este texto por e-mail.", "Ex.: Coloque uma foto de rosto e detalhe sua experiência.", "Enviar").then(function (t) { if (t) up({ status: "rejected", review_note: t }, "Pedido de ajustes enviado."); });
     if (a === "suspend") return ask("Suspender " + s.public_name + "?", "O perfil sai do site na hora. Anote o motivo (fica só para a equipe).", "Motivo", "Suspender").then(function (t) { if (t !== null) up({ status: "suspended", review_note: t || null }, "Perfil suspenso."); });
