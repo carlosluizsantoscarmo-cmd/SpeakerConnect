@@ -1016,6 +1016,57 @@ export const OCCASIONS = {
       ["Posso pedir orçamento para mais de um palestrante?", "Sim. Peça orçamento para quantos quiser, sem custo, e compare as propostas antes de decidir."],
     ],
   },
+  "seguranca-do-trabalho": {
+    name: "Segurança do Trabalho", eb: "Segurança do Trabalho", h1: "Palestras sobre <span>segurança do trabalho</span>",
+    title: "Palestras sobre segurança do trabalho para empresas | SpeakerConnect",
+    desc: "Palestras sobre segurança do trabalho: prevenção de acidentes, percepção de risco e comportamento seguro. Para SIPAT, DDS ampliado e treinamentos. Peça orçamento sem custo.",
+    lead: "Fortaleça a cultura de segurança da sua empresa com palestrantes revisados pela nossa equipe. Compare temas, formatos e valores e peça orçamento sem custo.",
+    cats: ["Segurança do Trabalho e SIPAT", "Saúde e Bem-Estar", "Motivacional"],
+    blocks: [
+      ["Por que investir em palestras de segurança", "Normas, EPIs e procedimentos só funcionam quando as pessoas entendem o porquê. Uma boa palestra mexe com a percepção de risco, dá exemplos reais e ajuda a transformar regra em atitude no dia a dia da operação."],
+      ["Temas que mais funcionam", "Percepção de risco e comportamento seguro, prevenção de acidentes, cultura de segurança e liderança em SSMA, uso correto de EPIs, trabalho em altura e espaço confinado, segurança no trânsito, ergonomia, saúde mental e fadiga na operação."],
+      ["Quando contratar", "Na SIPAT, no Abril Verde, em semanas de segurança, na integração de novos colaboradores, depois de um acidente ou quase acidente e em encontros de lideranças. Palestras online também ajudam a alcançar equipes em turnos e unidades diferentes."],
+    ],
+    faq: [
+      ["Para quem são essas palestras?", "Para equipes operacionais, lideranças, CIPA, SESMT e áreas administrativas. Muitos palestrantes adaptam a linguagem ao público e ao setor da empresa."],
+      ["Quanto custa?", "Depende do palestrante, da duração e do formato. Cada perfil mostra um valor de referência, e pedir orçamento é grátis e sem compromisso."],
+      ["Recebo comprovação da palestra?", "Sim. Pela plataforma você tem lista de presença por QR Code e certificados para os participantes, úteis para o registro das ações de segurança."],
+    ],
+  },
+  "convencao-de-vendas": {
+    name: "Convenção de Vendas", eb: "Convenção de vendas", h1: "Palestras para <span>convenção de vendas</span>",
+    title: "Palestras para convenção de vendas e eventos corporativos | SpeakerConnect",
+    desc: "Palestrantes para convenção de vendas e eventos corporativos: vendas, motivação, liderança e comunicação. Compare perfis e peça orçamento sem custo.",
+    lead: "Abra o ano ou feche o ciclo com uma palestra que engaja o time comercial. Veja os palestrantes, compare temas e valores e peça orçamento sem custo.",
+    cats: ["Vendas", "Motivacional", "Liderança", "Comunicação e Oratória"],
+    blocks: [
+      ["O papel da palestra na convenção", "A convenção é o momento de alinhar metas, reconhecer resultados e renovar a energia do time. Uma palestra bem escolhida dá o tom do evento e deixa ideias práticas para a equipe aplicar no dia seguinte."],
+      ["Temas que mais funcionam", "Técnicas de vendas e negociação, atendimento e experiência do cliente, motivação e alta performance, liderança de equipes comerciais, comunicação e persuasão, planejamento e metas, resiliência diante do não."],
+      ["Como escolher o palestrante", "Comece pelo objetivo do evento: motivar, ensinar técnica ou alinhar a liderança. Depois veja o vídeo do palestrante, o formato (presencial ou online) e o valor. Se preferir, a nossa equipe indica nomes para o seu público."],
+    ],
+    faq: [
+      ["Dá para encaixar a palestra na agenda do evento?", "Sim. Você informa data, horário, duração e local no pedido de orçamento, e o palestrante responde com a proposta."],
+      ["O palestrante pode adaptar o conteúdo à minha empresa?", "Muitos personalizam a palestra com o segmento, os desafios e as metas da empresa. Combine isso pelas mensagens da plataforma antes de fechar."],
+      ["Como funciona o pagamento?", "Pela plataforma, com Pix ou cartão. Para eventos com mais de 7 dias de antecedência, você paga 30% de sinal para garantir a data e o restante até 7 dias antes."],
+    ],
+  },
+  "abril-verde": {
+    name: "Abril Verde", eb: "Abril Verde", h1: "Palestras para o <span>Abril Verde</span>",
+    title: "Palestras para o Abril Verde: saúde e segurança no trabalho | SpeakerConnect",
+    desc: "Palestras para o Abril Verde, o mês da saúde e da segurança no trabalho: prevenção de acidentes, comportamento seguro e qualidade de vida. Peça orçamento sem custo.",
+    lead: "Aproveite o mês da saúde e da segurança no trabalho para reforçar a prevenção na sua empresa. Veja os palestrantes e peça orçamento sem custo.",
+    cats: ["Segurança do Trabalho e SIPAT", "Saúde e Bem-Estar"],
+    blocks: [
+      ["O que é o Abril Verde", "É a campanha de conscientização sobre saúde e segurança no trabalho realizada em abril. O mês inclui o dia 28, data dedicada à memória das vítimas de acidentes e doenças do trabalho, e muitas empresas aproveitam para fazer ações de prevenção."],
+      ["Temas que mais funcionam", "Prevenção de acidentes e percepção de risco, comportamento seguro, cultura de segurança, ergonomia e qualidade de vida, saúde mental no trabalho e o papel da liderança na prevenção."],
+      ["Como organizar", "Reserve a data com antecedência e combine a palestra com outras ações do mês, como DDS temáticos, campanhas internas e inspeções. Uma palestra de abertura ajuda a engajar as equipes para o restante da campanha."],
+    ],
+    faq: [
+      ["A palestra pode ser online?", "Sim. Muitos palestrantes atendem online, o que facilita reunir equipes de turnos e unidades diferentes."],
+      ["Posso pedir orçamento para mais de um palestrante?", "Sim. Peça orçamento para quantos quiser, sem custo, e compare as propostas antes de decidir."],
+      ["E se eu não souber quem escolher?", "Use o \"A gente indica\": conte como é o seu evento e a nossa equipe sugere 2 ou 3 nomes em até 1 dia útil, sem custo."],
+    ],
+  },
 };
 
 function occasionHtml(o, rows) {
