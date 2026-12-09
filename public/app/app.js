@@ -174,14 +174,14 @@
     stopTimer();
     var signup = mode === "signup";
     if (signup) route.expired = false;
-    var tipo = (q && q.get("tipo")) === "palestrante" ? "speaker" : "company";
+    var qt = q && q.get("tipo"), tipo = qt === "palestrante" ? "speaker" : qt === "empresa" ? "company" : null;
     plain(
       '<div class="tabs" role="tablist"><button type="button" id="t1" class="' + (signup ? "" : "on") + '">Entrar</button><button type="button" id="t2" class="' + (signup ? "on" : "") + '">Criar conta</button></div>' +
       '<form class="card" id="f" novalidate>' +
       (signup
-        ? '<label>Você é</label><div class="tabs" style="margin:0"><button type="button" id="r-company" class="' + (tipo === "company" ? "on" : "") + '">Empresa</button><button type="button" id="r-speaker" class="' + (tipo === "speaker" ? "on" : "") + '">Palestrante</button></div>' +
+        ? '<label>Você é <span class="opt">(escolha uma opção)</span></label><div class="tabs" style="margin:0"><button type="button" id="r-speaker" class="' + (tipo === "speaker" ? "on" : "") + '">Sou palestrante</button><button type="button" id="r-company" class="' + (tipo === "company" ? "on" : "") + '">Sou empresa</button></div>' +
           '<label for="nm">Seu nome</label><input id="nm" autocomplete="name" maxlength="100" required>' +
-          '<div id="cwrap"' + (tipo === "speaker" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120"></div>' +
+          '<div id="cwrap"' + (tipo !== "company" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120"></div>' +
           '<label for="ph">WhatsApp <span class="opt">(com DDD)</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">'
         : "") +
       '<label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>' +
@@ -244,6 +244,7 @@
         return;
       }
       var nm = val("nm"), cn = val("cn"), ph = val("ph").replace(/\D/g, "");
+      if (!tipo) { busy(btn, false); return fail("Escolha se você é palestrante ou empresa."); }
       if (nm.length < 2) { busy(btn, false); return fail("Informe seu nome."); }
       if (tipo === "company" && cn.length < 2) { busy(btn, false); return fail("Informe o nome da empresa."); }
       if (ph && (ph.length < 10 || ph.length > 13)) { busy(btn, false); return fail("Confira o WhatsApp. Use o DDD."); }
