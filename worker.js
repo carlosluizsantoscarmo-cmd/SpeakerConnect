@@ -702,6 +702,11 @@ export async function buildNotice(env, request, type, id) {
   if (type === "pedido_recusado" && c) return [{ to: c.email, subject: `Pedido não aceito: ${line(q.title, 80)}`,
     text: `Olá, ${first(c.name)}!\n\n${line(q.speaker_name, 80)} não poderá atender o pedido "${line(q.title, 120)}".` +
           (q.speaker_note ? `\nMotivo: ${line(q.speaker_note, 500)}` : "") + `\n\nVeja outros palestrantes no site: ${site}/#palestrantes` + foot }];
+  if (type === "pedido_encerrado") {
+    const msg = (who) => `Olá, ${first(who.name)}!\n\nA equipe ${BRAND} encerrou a negociação do pedido "${line(q.title, 120)}"` +
+      ` (${line(q.company_name, 80)} e ${line(q.speaker_name, 80)}), porque ela ficou sem andamento.\n\nSe ainda tiver interesse, é só fazer um novo pedido pelo app: ${link}` + foot;
+    return [c, s].filter((x) => x && x.email).map((x) => ({ to: x.email, subject: `Negociação encerrada: ${line(q.title, 80)}`, text: msg(x) }));
+  }
   if (type === "pedido_cancelado" && s) return [{ to: s.email, subject: `Pedido cancelado: ${line(q.title, 80)}`,
     text: `Olá, ${first(s.name)}!\n\n${line(q.company_name, 80)} cancelou o pedido "${line(q.title, 120)}".` + foot }];
   return [];

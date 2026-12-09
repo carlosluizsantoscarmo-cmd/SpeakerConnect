@@ -478,9 +478,23 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       return "<tr><td><b>" + e(r.title) + '</b><div class="sub">Pedido em ' + d(r.created_at) + " · " + (r.format === "online" ? "online" : e([r.city, r.uf].filter(Boolean).join("/"))) + (r.audience ? " · " + r.audience + " pessoas" : "") + "</div></td>" +
         "<td>" + e(r.company_name) + '<div class="sub">para ' + e(r.speaker_name) + "</div></td>" +
         '<td class="hide">' + (r.event_date ? r.event_date.split("-").reverse().join("/") : "A combinar") + "</td>" +
-        "<td>" + (r.amount_cents ? brl(r.amount_cents) : "—") + '</td><td><span class="pill ' + st[1] + '">' + st[0] + "</span></td></tr>";
+        "<td>" + (r.amount_cents ? brl(r.amount_cents) : "—") + '</td><td><span class="pill ' + st[1] + '">' + st[0] + "</span>" +
+        (["requested", "proposed", "accepted"].indexOf(r.status) > -1 ? '<div class="acts" style="margin-top:8px"><button class="ghost" data-endq="' + r.id + '">Encerrar negociação</button></div>' : "") + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     main.innerHTML = html;
+    main.querySelectorAll("[data-endq]").forEach(function (b) {
+      b.onclick = function () {
+        var r = q.filter(function (x) { return x.id === b.getAttribute("data-endq"); })[0];
+        ask("Encerrar a negociação?", "\u201c" + r.title + "\u201d entre " + r.company_name + " e " + r.speaker_name + ". Os dois recebem um e-mail avisando que a equipe encerrou o pedido. Não dá para desfazer.", null, "Encerrar").then(function (t) {
+          if (t === null) return;
+          b.disabled = true;
+          sb.from("quotes").update({ status: "cancelled" }).eq("id", r.id).select("id").then(function (res) {
+            if (res.error || !(res.data || []).length) { b.disabled = false; return toast("Não consegui encerrar: " + (res.error ? res.error.message : "sem permissão")); }
+            toast("Negociação encerrada."); refresh();
+          });
+        });
+      };
+    });
   }
 
   // ---------- pagamentos ----------

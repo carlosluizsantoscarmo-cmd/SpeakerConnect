@@ -507,6 +507,7 @@ begin
     if new.status = 'proposed' then perform private.notify('proposta_recebida', new.id);
     elsif new.status = 'accepted' then perform private.notify('proposta_aceita', new.id);
     elsif new.status = 'declined' then perform private.notify('pedido_recusado', new.id);
+    elsif new.status = 'cancelled' and public.is_admin() then perform private.notify('pedido_encerrado', new.id);
     elsif new.status = 'cancelled' then perform private.notify('pedido_cancelado', new.id);
     end if;
   end if;
