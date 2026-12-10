@@ -1663,6 +1663,8 @@ export default {
       catch (e) { console.error(pathname, "falhou:", e && e.message); return json(500, { error: "Erro inesperado. Tente de novo em instantes." }); }
     }
     if (pathname === "/tema" || pathname === "/tema.html") return Response.redirect(new URL("/palestras", request.url).toString(), 301);
+    // endereço que o Google achou (provavelmente do site antigo): leva para a lista de palestrantes
+    if (pathname === "/palestrantes" || pathname === "/palestrantes/") return new Response(null, { status: 301, headers: { Location: "/#palestrantes" } });
     if (pathname === "/palestras" || pathname.startsWith("/palestras/") || pathname === "/campanhas") {
       try { return await themePages(request, env); } catch (e) { console.error("temas falhou:", e && e.message); return env.ASSETS.fetch(request); }
     }
