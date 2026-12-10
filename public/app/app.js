@@ -1083,7 +1083,7 @@
         '<p class="hint" id="vdh">Só aparecem no perfil vídeos do <b>YouTube</b> ou do <b>Vimeo</b>. Links do Instagram, TikTok ou Google Drive não funcionam: publique o vídeo no YouTube (pode ser "não listado") e cole o link aqui.</p>' +
         '<p class="hint">Para sua segurança e a da empresa, o perfil não mostra telefone, e-mail, redes sociais nem links. Os contatos são liberados depois do pagamento.</p></div>' +
         docCard() + sigCard() +
-        '<div id="msg" role="alert"></div><button class="full" id="save">Salvar</button>' +
+        '<div id="msg" role="alert"></div><button class="full" id="save">' + (s.status === "draft" || s.status === "rejected" ? "Salvar rascunho" : "Salvar") + '</button>' +
         (s.status === "draft" || s.status === "rejected" ? '<button class="full spot" type="button" id="submit">Salvar e enviar para análise</button>' : "") +
         "</form>";
       shell(html, "perfil", head);
@@ -1154,7 +1154,8 @@
           busy(btn, false);
           if (r.error) { logBlocked(r.error, "perfil", [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n")); $("msg").innerHTML = '<div class="err">' + e(friendly(r.error)) + "</div>"; return; }
           me = r.data;
-          toast(sendReview ? "Perfil enviado para análise." : "Perfil salvo.");
+          var draft = !sendReview && (me.status === "draft" || me.status === "rejected");
+          toast(sendReview ? "Perfil enviado para análise." : draft ? "Rascunho salvo. Para publicar, clique em \u201cSalvar e enviar para análise\u201d." : "Perfil salvo.");
           if (sendReview) go("#/"); else screenProfile();
         });
       }
