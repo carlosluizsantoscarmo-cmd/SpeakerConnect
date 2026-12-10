@@ -342,7 +342,7 @@
   // ---------- início ----------
   // Vídeo aceito no perfil: o mesmo formato que o site consegue mostrar (YouTube ou Vimeo).
   // Documento completo: frente e verso. Só a frente basta para PDF (CNH digital) ou passaporte (uma página).
-  function docSingle(d) { return !!d && (/\.pdf$/i.test(d.front_path || "") || d.doc_type === "Passaporte"); }
+  function docSingle(d) { return !!d && (/\.pdf$/i.test(d.front_path || "") || d.doc_type === "Passaporte" || d.doc_type === "CNH"); }
   function docOk(d) { return !!(d && d.front_path && (d.back_path || docSingle(d))); }
   function videoOk(u) { return !u || /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}|vimeo\.com\/\d+/.test(u); }
   // Barra "perfil completo": os itens obrigatórios valem mais; vídeo, nota fiscal e palestras são extras que ajudam a vender.
@@ -1010,7 +1010,7 @@
     }
     return '<div class="card doccard"><h3>Documento e termo</h3><p class="muted small" style="margin:4px 0 0">Usamos o documento só para confirmar sua identidade. Ele fica numa área privada: só você e a equipe do SpeakerConnect veem.</p>' +
       '<label for="dt">Tipo de documento</label><select id="dt">' + types.map(function (t) { return "<option" + (d.doc_type === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select>" +
-      fileRow("front", "Frente (ou PDF da CNH digital)", d.front_path) + fileRow("back", "Verso", d.back_path) +
+      fileRow("front", "Frente (ou PDF da CNH digital)", d.front_path) + fileRow("back", "Verso (só para RG e RNE)", d.back_path) +
       (d.sent_at ? '<p class="hint">Enviado em ' + e(new Date(d.sent_at).toLocaleDateString("pt-BR")) + ".</p>" : "") +
       '<label class="check"><input type="checkbox" id="tsp"' + (d.terms_version === SPEAKER_TERMS ? " checked" : "") + '><span>Li e aceito o <a href="/termo-palestrante" target="_blank">termo do palestrante</a>.' + (d.terms_version && d.terms_version !== SPEAKER_TERMS ? ' <b style="color:#B42318">O termo foi atualizado: marque de novo para aceitar a nova versão.</b>' : d.terms_at ? ' <span class="muted">(aceito em ' + e(new Date(d.terms_at).toLocaleDateString("pt-BR")) + ")</span>" : "") + "</span></label></div>";
   }
@@ -1145,7 +1145,7 @@
         var c = collect(), btn = sendReview ? $("submit") : $("save");
         $("msg").innerHTML = "";
         if (!c.error && sendReview && !(myDoc && myDoc.front_path)) c.error = "Envie a foto do seu documento (frente) antes de enviar para análise.";
-        if (!c.error && sendReview && !docOk(myDoc)) c.error = "Envie também a foto do verso do documento antes de enviar para análise.";
+        if (!c.error && sendReview && !docOk(myDoc)) c.error = "Envie também a foto do verso do RG (ou RNE) antes de enviar para análise.";
         if (!c.error && sendReview && !(myDoc && myDoc.terms_version)) c.error = "Marque o aceite do termo do palestrante antes de enviar para análise.";
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
