@@ -84,7 +84,7 @@ footer a{color:var(--mut)}
 <body>
 <header><div class="w"><a href="/"><span class="mic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B1A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>SpeakerConnect</a></div></header>
 <main id="main"><p class="mut">Carregando…</p></main>
-<footer>SpeakerConnect · Conectando mentes e transformando negócios · <a href="/privacidade.html">Privacidade</a></footer>
+<footer>SpeakerConnect · Conectando mentes e transformando negócios · <a href="/privacidade">Privacidade</a></footer>
 <div id="stage" aria-hidden="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
@@ -229,7 +229,7 @@ footer a{color:var(--mut)}
       main.innerHTML = '<div class="card"><h1>Seu certificado de participação</h1>' + info +
         '<form id="f" novalidate><label for="nm">Nome completo (como vai aparecer no certificado)</label><input type="text" id="nm" autocomplete="name" maxlength="80" required>' +
         '<label for="em">E-mail (enviamos uma cópia do certificado)</label><input type="email" id="em" autocomplete="email" inputmode="email" maxlength="160" required>' +
-        '<label class="chk"><input type="checkbox" id="ok"> <span>Autorizo o uso do meu nome e e-mail para emitir e enviar este certificado. A empresa organizadora pode ver quem emitiu. <a href="/privacidade.html" target="_blank">Privacidade</a></span></label>' +
+        '<label class="chk"><input type="checkbox" id="ok"> <span>Autorizo o uso do meu nome e e-mail para emitir e enviar este certificado. A empresa organizadora pode ver quem emitiu. <a href="/privacidade" target="_blank">Privacidade</a></span></label>' +
         '<div id="er"></div><div class="row"><button class="gold" id="go">Gerar meu certificado</button></div></form></div>';
       $("f").onsubmit = function (ev2) {
         ev2.preventDefault();

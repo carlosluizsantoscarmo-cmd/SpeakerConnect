@@ -56,7 +56,7 @@
       f.innerHTML = '<div class="wrap"><div><a class="logo" href="/">' + MIC + "SpeakerConnect</a>" +
         '<p class="small" style="margin-top:10px;max-width:38ch">Palestrantes para eventos corporativos, SIPAT, convenções e treinamentos, com orçamento e pagamento pela plataforma.</p>' +
         '<a class="assoc" href="https://cindes.com.br" target="_blank" rel="noopener" aria-label="Empresa associada ao CINDES"><span>Empresa associada</span><img src="/midia/parceiros/cindes-branco.png" alt="FINDES CINDES" width="96" height="33" loading="lazy"></a></div>' +
-        '<div><nav aria-label="Rodapé"><a href="/sobre">Quem somos</a><a href="/palestras">Temas</a><a href="/campanhas">Campanhas</a><a href="/entidades">Para entidades</a><a href="/termos.html">Termos de uso</a><a href="/privacidade.html">Privacidade</a><a href="/app/">Entrar</a></nav>' +
+        '<div><nav aria-label="Rodapé"><a href="/sobre">Quem somos</a><a href="/palestras">Temas</a><a href="/campanhas">Campanhas</a><a href="/entidades">Para entidades</a><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a><a href="/app/">Entrar</a></nav>' +
         (C.email ? '<p class="small" style="margin-top:12px">Contato: <a href="mailto:' + e(C.email) + '">' + e(C.email) + "</a></p>" : "") +
         socialLinks() +
         '<p class="small">© ' + new Date().getFullYear() + " SpeakerConnect · CNPJ 46.090.377/0001-80 · Serra/ES</p></div></div>";

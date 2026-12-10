@@ -186,7 +186,7 @@
         : "") +
       '<label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>' +
       '<label for="pw">Senha</label><input id="pw" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" minlength="8" required>' +
-      (signup ? '<p class="hint">Pelo menos 8 caracteres.</p><label class="check"><input type="checkbox" id="tc"><span>Li e aceito os <a href="/termos.html" target="_blank">termos de uso</a> e a <a href="/privacidade.html" target="_blank">política de privacidade</a>.</span></label>' : "") +
+      (signup ? '<p class="hint">Pelo menos 8 caracteres.</p><label class="check"><input type="checkbox" id="tc"><span>Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a>.</span></label>' : "") +
       '<input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       '<div id="cfts" style="margin:12px 0 0"></div>' +
       '<div id="msg" role="alert">' + (!signup && route.expired ? '<div class="okmsg">O link de confirmação venceu. Entre com seu e-mail e senha: se a conta ainda não estiver confirmada, aparece um botão para receber um link novo.</div>' : "") + "</div>" +
@@ -372,7 +372,7 @@
     var old = profile.role === "speaker" ? myDoc && myDoc.terms_version && myDoc.terms_version !== SPEAKER_TERMS
       : profile.role === "company" && profile.terms_version && profile.terms_version !== TERMS;
     if (!old) return "";
-    var link = profile.role === "speaker" ? "/termo-palestrante.html" : "/termos.html", nome = profile.role === "speaker" ? "o termo do palestrante" : "os termos de uso";
+    var link = profile.role === "speaker" ? "/termo-palestrante" : "/termos", nome = profile.role === "speaker" ? "o termo do palestrante" : "os termos de uso";
     return '<div class="card" id="tnewcard" style="border:2px solid #F5B841"><h3>Atualizamos ' + nome + '</h3><p class="muted small" style="margin:4px 0 12px">Novas regras de cancelamento, não comparecimento, condições da proposta e contratação fora da plataforma. Leia e confirme para continuar usando a plataforma normalmente.</p>' +
       '<a class="btn slim" href="' + link + '" target="_blank">Ler as mudanças</a> <button class="btn spot slim" id="tnew">Li e aceito</button></div>';
   }
@@ -1012,7 +1012,7 @@
       '<label for="dt">Tipo de documento</label><select id="dt">' + types.map(function (t) { return "<option" + (d.doc_type === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select>" +
       fileRow("front", "Frente (ou PDF da CNH digital)", d.front_path) + fileRow("back", "Verso", d.back_path) +
       (d.sent_at ? '<p class="hint">Enviado em ' + e(new Date(d.sent_at).toLocaleDateString("pt-BR")) + ".</p>" : "") +
-      '<label class="check"><input type="checkbox" id="tsp"' + (d.terms_version === SPEAKER_TERMS ? " checked" : "") + '><span>Li e aceito o <a href="/termo-palestrante.html" target="_blank">termo do palestrante</a>.' + (d.terms_version && d.terms_version !== SPEAKER_TERMS ? ' <b style="color:#B42318">O termo foi atualizado: marque de novo para aceitar a nova versão.</b>' : d.terms_at ? ' <span class="muted">(aceito em ' + e(new Date(d.terms_at).toLocaleDateString("pt-BR")) + ")</span>" : "") + "</span></label></div>";
+      '<label class="check"><input type="checkbox" id="tsp"' + (d.terms_version === SPEAKER_TERMS ? " checked" : "") + '><span>Li e aceito o <a href="/termo-palestrante" target="_blank">termo do palestrante</a>.' + (d.terms_version && d.terms_version !== SPEAKER_TERMS ? ' <b style="color:#B42318">O termo foi atualizado: marque de novo para aceitar a nova versão.</b>' : d.terms_at ? ' <span class="muted">(aceito em ' + e(new Date(d.terms_at).toLocaleDateString("pt-BR")) + ")</span>" : "") + "</span></label></div>";
   }
   function saveDoc(patch) {
     var row = Object.assign({ speaker_id: user.id, doc_type: (myDoc && myDoc.doc_type) || val("dt") || "RG" }, patch);
@@ -1241,7 +1241,7 @@
     html += supportCard();
     html += '<button class="full ghost" id="out" type="button">Sair</button>' +
       '<button class="full linkbtn" id="del" type="button" style="color:var(--err)!important">Apagar minha conta</button>' +
-      '<p class="center small muted" style="margin-top:14px"><a href="/termos.html">Termos</a> · <a href="/privacidade.html">Privacidade</a></p>';
+      '<p class="center small muted" style="margin-top:14px"><a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a></p>';
     shell(html, "conta", head);
     bindSelo();
     var back = hashParts().q.get("mp");
