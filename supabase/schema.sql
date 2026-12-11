@@ -12,7 +12,7 @@
 create schema if not exists private;
 revoke all on schema private from public;
 -- as regras de alteração (gatilhos) rodam com o usuário logado e precisam enxergar as funções daqui
-grant usage on schema private to anon, authenticated;
+grant usage on schema private to anon, authenticated, service_role;
 
 -- Configurações internas (endereço e senha dos avisos por e-mail). Ninguém do app enxerga.
 create table if not exists private.settings (
