@@ -23,6 +23,13 @@
   function when(iso) { var d = new Date(iso); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
   function $(id) { return document.getElementById(id); }
   function val(id) { var el = $(id); return el ? String(el.value || "").trim() : ""; }
+  // Senhas comuns demais: barradas no cadastro e na troca de senha (o plano gratuito do Supabase não confere senhas vazadas).
+  var WEAK_PW = ["12345678","123456789","1234567890","87654321","11111111","00000000","12341234","senha123","senha1234","senha@123","password","password1","qwerty123","abc12345","abcd1234","mudar123","brasil123","iloveyou","palestra","palestrante","speakerconnect","admin123","asdfghjk","q1w2e3r4","1q2w3e4r","123mudar","88888888","99999999","12121212","10203040"];
+  function weakPw(pw, em) {
+    var p = String(pw || "").toLowerCase(), u = String(em || "").toLowerCase().split("@")[0];
+    if (WEAK_PW.indexOf(p) > -1 || /^(.)\1+$/.test(p) || /^\d+$/.test(p) && "0123456789012345678909876543210".indexOf(p) > -1) return true;
+    return u.length >= 4 && p.indexOf(u) > -1;
+  }
   function toast(m) { var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 3200); }
   function initials(n) { var p = String(n || "?").trim().split(/\s+/); return ((p[0] || "?").charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : "")).toUpperCase(); }
   function avatar(name, photo) { return '<span class="av" aria-hidden="true">' + (/^https:\/\//.test(photo || "") ? '<img src="' + e(photo) + '" alt="">' : e(initials(name))) + "</span>"; }
@@ -227,6 +234,7 @@
       function fail(t) { msg.innerHTML = '<div class="err">' + e(t) + "</div>"; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return fail("Confira o e-mail.");
       if (pw.length < 8) return fail("A senha precisa ter pelo menos 8 caracteres.");
+      if (signup && weakPw(pw, em)) return fail("Essa senha é fácil de adivinhar. Escolha outra, misturando letras e números.");
       if (SCCaptcha.falta()) return fail("Aguarde a verificação anti-robô terminar (a caixa acima) e tente de novo.");
       busy(btn, true);
       if (!signup) {
@@ -302,6 +310,7 @@
       ev.preventDefault();
       var pw = $("pw").value, btn = $("go");
       if (pw.length < 8) { $("msg").innerHTML = '<div class="err">A senha precisa ter pelo menos 8 caracteres.</div>'; return; }
+      if (weakPw(pw)) { $("msg").innerHTML = '<div class="err">Essa senha é fácil de adivinhar. Escolha outra, misturando letras e números.</div>'; return; }
       busy(btn, true);
       sb.auth.updateUser({ password: pw }).then(function (r) {
         busy(btn, false);
