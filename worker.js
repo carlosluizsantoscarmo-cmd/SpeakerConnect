@@ -1026,7 +1026,7 @@ export const OCCASIONS = {
     title: "Palestras sobre NR-1 e riscos psicossociais nas empresas | SpeakerConnect",
     desc: "Palestras para apoiar a gestão dos riscos psicossociais exigida pela NR-1: saúde mental, assédio, estresse, burnout e liderança. Peça orçamento sem custo.",
     lead: "A NR-1 passou a incluir os riscos psicossociais no gerenciamento de riscos das empresas. Veja palestrantes para conscientizar equipes e lideranças e peça orçamento sem custo.",
-    cats: ["Saúde Mental", "Gestão de Pessoas e RH", "Liderança", "Saúde e Bem-Estar"],
+    cats: ["Saúde Mental", "Gestão de Pessoas e RH"],
     blocks: [
       ["O que mudou com a NR-1", "A atualização da NR-1 deixou claro que fatores como sobrecarga, pressão excessiva, assédio e conflitos no trabalho precisam entrar no gerenciamento de riscos da empresa, junto com os riscos físicos e de acidentes. Isso envolve identificar, avaliar e agir sobre esses riscos no PGR."],
       ["Onde a palestra ajuda", "A palestra não substitui o PGR, mas é uma das ações que a empresa pode registrar no plano: conscientiza os colaboradores, prepara os líderes para perceber sinais de adoecimento e abre espaço para falar de assédio, estresse e burnout com orientação de um especialista."],
