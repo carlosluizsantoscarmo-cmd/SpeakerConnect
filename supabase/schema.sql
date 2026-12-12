@@ -1206,3 +1206,39 @@ create table if not exists public.ai_requests (
 create index if not exists ai_requests_ip_time on public.ai_requests (ip_hash, created_at desc);
 alter table public.ai_requests enable row level security;
 revoke all on public.ai_requests from anon, authenticated;
+
+-- Gastos da SpeakerConnect (painel da equipe › Gastos). Só a equipe lê e escreve.
+-- recurring_expenses: contas que se repetem todo mês (vencimento no dia `due_day`).
+-- expenses: cada gasto feito. Valor e data podem ficar em branco até a equipe conferir o comprovante.
+create table if not exists public.recurring_expenses (
+  id           uuid primary key default gen_random_uuid(),
+  description  text not null check (char_length(description) between 2 and 120),
+  category     text not null default 'Outros' check (char_length(category) <= 40),
+  amount_cents int check (amount_cents is null or amount_cents >= 0),
+  due_day      int not null check (due_day between 1 and 31),
+  method       text check (method is null or char_length(method) <= 30),
+  active       boolean not null default true,
+  created_at   timestamptz not null default now()
+);
+create table if not exists public.expenses (
+  id           uuid primary key default gen_random_uuid(),
+  spent_on     date,
+  category     text not null default 'Outros' check (char_length(category) <= 40),
+  description  text not null check (char_length(description) between 2 and 160),
+  amount_cents int check (amount_cents is null or amount_cents >= 0),
+  method       text check (method is null or char_length(method) <= 30),
+  notes        text check (notes is null or char_length(notes) <= 500),
+  recurring_id uuid references public.recurring_expenses(id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+create index if not exists expenses_spent_on on public.expenses (spent_on desc);
+alter table public.recurring_expenses enable row level security;
+alter table public.expenses enable row level security;
+drop policy if exists recurring_expenses_admin on public.recurring_expenses;
+create policy recurring_expenses_admin on public.recurring_expenses for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists expenses_admin on public.expenses;
+create policy expenses_admin on public.expenses for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+revoke all on public.recurring_expenses, public.expenses from anon;
+grant select, insert, update, delete on public.recurring_expenses, public.expenses to authenticated;
