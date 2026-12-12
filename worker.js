@@ -1024,23 +1024,6 @@ export const OCCASIONS = {
       ["Posso pedir orçamento para mais de um palestrante?", "Sim. Peça orçamento para quantos quiser, sem custo, e compare as propostas antes de decidir."],
     ],
   },
-  "nr-1-riscos-psicossociais": {
-    name: "NR-1 e riscos psicossociais", eb: "NR-1", h1: "Palestras sobre <span>NR-1 e riscos psicossociais</span>",
-    title: "Palestras sobre NR-1 e riscos psicossociais nas empresas | SpeakerConnect",
-    desc: "Palestras para apoiar a gestão dos riscos psicossociais exigida pela NR-1: saúde mental, assédio, estresse, burnout e liderança. Peça orçamento sem custo.",
-    lead: "A NR-1 passou a incluir os riscos psicossociais no gerenciamento de riscos das empresas. Veja palestrantes para conscientizar equipes e lideranças e peça orçamento sem custo.",
-    cats: ["Saúde Mental", "Gestão de Pessoas e RH"],
-    blocks: [
-      ["O que mudou com a NR-1", "A atualização da NR-1 deixou claro que fatores como sobrecarga, pressão excessiva, assédio e conflitos no trabalho precisam entrar no gerenciamento de riscos da empresa, junto com os riscos físicos e de acidentes. Isso envolve identificar, avaliar e agir sobre esses riscos no PGR."],
-      ["Onde a palestra ajuda", "A palestra não substitui o PGR, mas é uma das ações que a empresa pode registrar no plano: conscientiza os colaboradores, prepara os líderes para perceber sinais de adoecimento e abre espaço para falar de assédio, estresse e burnout com orientação de um especialista."],
-      ["Temas que mais funcionam", "Saúde mental no trabalho, prevenção do burnout, assédio moral e sexual, comunicação não violenta, liderança e segurança psicológica, gestão do estresse e equilíbrio entre vida pessoal e profissional. Para líderes, vale uma sessão própria, separada da equipe."],
-    ],
-    faq: [
-      ["A palestra atende à exigência da NR-1?", "Sozinha, não. A NR-1 pede que a empresa gerencie os riscos psicossociais no PGR. A palestra é uma ação de conscientização que pode fazer parte desse plano. Para o plano em si, fale com o seu SESMT ou consultoria de segurança."],
-      ["Dá para fazer online para várias unidades?", "Sim. Muitos palestrantes atendem online. Use o filtro de formato para ver quem atende online."],
-      ["Vocês ajudam a escolher?", "Sim. Pelo \"A gente indica\" você conta o objetivo e o público, e a nossa equipe sugere 2 ou 3 nomes em até 1 dia útil, sem custo."],
-    ],
-  },
   "seguranca-do-trabalho": {
     name: "Segurança do Trabalho", eb: "Segurança do Trabalho", h1: "Palestras sobre <span>segurança do trabalho</span>",
     title: "Palestras sobre segurança do trabalho para empresas | SpeakerConnect",
@@ -1685,6 +1668,7 @@ export default {
     if (pathname === "/tema" || pathname === "/tema.html") return Response.redirect(new URL("/palestras", request.url).toString(), 301);
     // endereço que o Google achou (provavelmente do site antigo): leva para a lista de palestrantes
     if (pathname === "/palestrantes" || pathname === "/palestrantes/") return new Response(null, { status: 301, headers: { Location: "/#palestrantes" } });
+    if (pathname === "/palestras/nr-1-riscos-psicossociais") return new Response(null, { status: 301, headers: { Location: "/palestras/nr-1" } });
     if (pathname === "/palestras" || pathname.startsWith("/palestras/") || pathname === "/campanhas") {
       try { return await themePages(request, env); } catch (e) { console.error("temas falhou:", e && e.message); return env.ASSETS.fetch(request); }
     }
