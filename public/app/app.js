@@ -411,8 +411,17 @@
       var until = s.verified_until === "infinity" ? "sem data para vencer" : "válido até " + new Date(s.verified_until).toLocaleDateString("pt-BR");
       return '<div class="card"><span class="pill ok">Palestrante verificado</span><p class="muted small" style="margin:8px 0 0">Selo ativo, ' + e(until) + ".</p></div>";
     }
-    return '<div class="card"><h3>Selo de palestrante verificado</h3><p class="muted small" style="margin:4px 0 0">Apareça primeiro na busca e ganhe a marca de verificado no seu perfil.' + (C.verifiedPrice ? " " + e(C.verifiedPrice) + "." : "") + '</p><button class="full spot" id="selo" type="button">Ativar o selo</button><div id="selomsg" role="alert"></div></div>';
+    var ok = seloOk(s);
+    return '<div class="card"><h3>Selo de palestrante verificado</h3><p class="muted small" style="margin:4px 0 8px">Para perfis completos e conferidos pela equipe. Com o selo, você aparece primeiro na busca e ganha a marca de verificado.' + (C.verifiedPrice ? " " + e(C.verifiedPrice) + "." : "") + "</p>" + seloList(s) +
+      (ok ? '<button class="full spot" id="selo" type="button">Ativar o selo</button>' : '<a class="btn full" href="#/perfil">Completar meu perfil</a>') + '<div id="selomsg" role="alert"></div></div>';
   }
+  // critérios do selo (o servidor confere os mesmos ao cobrar)
+  function seloReq(s) {
+    return [[s.status === "approved", "Perfil aprovado, com documento conferido pela equipe"], [!!(s.video_url && videoOk(s.video_url)), "Vídeo de apresentação (YouTube ou Vimeo)"],
+      [!!s.invoice, "Informação sobre nota fiscal"], [!!(s.topics || "").trim(), "Lista de palestras"]];
+  }
+  function seloOk(s) { return seloReq(s).every(function (x) { return x[0]; }); }
+  function seloList(s) { return '<ul class="small" style="margin:0 0 12px;padding-left:0;list-style:none">' + seloReq(s).map(function (x) { return "<li>" + (x[0] ? "✅ " : "⬜ ") + e(x[1]) + "</li>"; }).join("") + "</ul>"; }
   // ---------- recebimento pelo Mercado Pago (Split) ----------
   function loadMpConn() {
     if (!profile || profile.role !== "speaker") return Promise.resolve(null);
@@ -528,6 +537,7 @@
     if (profile.role !== "speaker") { go("#/"); return; }
     if (isVerified(me)) { shell(seloCard(), "conta", head); return; }
     if (!me || me.status !== "approved") { shell('<div class="card"><h3>Primeiro, a aprovação</h3><p class="muted small" style="margin:6px 0 0">O selo pode ser ativado depois que a equipe aprovar seu perfil.</p></div>', "conta", head); return; }
+    if (!seloOk(me)) { shell(seloCard(), "conta", head); return; }
     shell('<div class="card dark"><span class="pill ok">Palestrante verificado</span><h3 style="margin-top:12px">Apareça primeiro e ganhe a marca de verificado</h3><p class="muted small" style="margin:6px 0 0">' + e(C.verifiedPrice || "") + '. Você pode desistir em até 7 dias e receber o valor de volta.</p></div>' +
       '<div class="card"><p class="muted small" style="margin:0">Valor</p><p class="price">Carregando…</p><div id="paybox"></div></div>', "conta", head);
     api("/api/mp/config", "GET").then(function (cfg) {

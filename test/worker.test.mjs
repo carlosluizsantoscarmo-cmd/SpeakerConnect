@@ -8,14 +8,14 @@ const COMPANY = "00000000-0000-0000-0000-000000000003";
 const ADMIN = "00000000-0000-0000-0000-00000000000a";
 const QUOTE = "10000000-0000-0000-0000-000000000001";
 
-async function setup({ speakerStatus = "approved", quoteStatus = "accepted", mpAmount, connected = true, cardStatus = "approved", eventDate = "2026-11-20" } = {}) {
+async function setup({ seloReady = true, speakerStatus = "approved", quoteStatus = "accepted", mpAmount, connected = true, cardStatus = "approved", eventDate = "2026-11-20" } = {}) {
   const db = {
     profiles: [
       { id: SPEAKER, role: "speaker", name: "Ana Palestrante", email: "ana@x.com", phone: "27999990001" },
       { id: COMPANY, role: "company", name: "Carla RH", email: "rh@x.com", phone: "27999990003" },
       { id: ADMIN, role: "admin", name: "Equipe", email: "equipe@x.com" },
     ],
-    speakers: [{ id: SPEAKER, public_name: "Ana Palestrante", status: speakerStatus, verified_until: null }],
+    speakers: [{ id: SPEAKER, public_name: "Ana Palestrante", status: speakerStatus, verified_until: null, ...(seloReady ? { video_url: "https://youtu.be/abcdefghijk", invoice: "mei", topics: "Liderança" } : {}) }],
     quotes: [{ id: QUOTE, company_id: COMPANY, speaker_id: SPEAKER, title: "SIPAT 2026", status: quoteStatus, amount_cents: 800000,
                company_name: "Empresa Boa", speaker_name: "Ana Palestrante", event_date: eventDate, format: "presencial", city: "Serra", uf: "ES" }],
     quote_messages: [],
@@ -207,6 +207,10 @@ test("selo: só palestrante aprovado; cobrado na conta da plataforma; vale 1 ano
   let t = await setup({ speakerStatus: "pending" });
   assert.equal((await t.call("/api/mp/pagar", { method: "POST", token: "a.b.ana", body: { kind: "verified", method: "pix" } })).status, 400);
   assert.equal((await t.call("/api/mp/pagar", { method: "POST", token: "a.b.carla", body: { kind: "verified", method: "pix" } })).status, 403);
+  t = await setup({ seloReady: false });
+  const r0 = await t.call("/api/mp/pagar", { method: "POST", token: "a.b.ana", body: { kind: "verified", method: "pix" } });
+  assert.equal(r0.status, 400, "perfil sem vídeo, nota e palestras não compra o selo");
+  assert.match((await r0.json()).error, /vídeo/);
   t = await setup();
   const d = await (await t.call("/api/mp/pagar", { method: "POST", token: "a.b.ana", body: { kind: "verified", ...card } })).json();
   assert.equal(d.ok, true);

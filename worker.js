@@ -323,8 +323,11 @@ async function resolveCharge(env, me, b) {
     if (me.profile.role !== "speaker") return { error: [403, "O selo é só para palestrantes."] };
     const cents = parseInt(env.VERIFIED_PRICE_CENTS || "0", 10);
     if (!(cents > 0)) return { error: [503, "O valor do selo ainda não foi definido."] };
-    const sp = await one(env, `/rest/v1/speakers?id=eq.${me.id}&select=status,verified_until`);
+    const sp = await one(env, `/rest/v1/speakers?id=eq.${me.id}&select=status,verified_until,video_url,invoice,topics`);
     if (!sp || sp.status !== "approved") return { error: [400, "Seu perfil precisa estar aprovado pela equipe antes do selo."] };
+    // critérios do selo: documento conferido (perfil aprovado), vídeo, nota fiscal e lista de palestras
+    const falta = [!sp.video_url && "um vídeo de apresentação", !sp.invoice && "como você emite nota fiscal", !String(sp.topics || "").trim() && "a lista de palestras"].filter(Boolean);
+    if (falta.length) return { error: [400, "Para o selo, complete no seu perfil: " + falta.join(", ").replace(/, ([^,]*)$/, " e $1") + "."] };
     const days = parseInt(env.VERIFIED_DAYS || "365", 10);
     if (sp.verified_until && (days === 0 || new Date(sp.verified_until) - Date.now() > 30 * 864e5)) return { error: [400, "Seu selo já está ativo."] };
     return { kind: "verified", cents, fee: 0, payout: 0, token: env.MP_ACCESS_TOKEN, publicKey: env.MP_PUBLIC_KEY, split: false,
