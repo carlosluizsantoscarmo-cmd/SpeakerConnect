@@ -1024,6 +1024,26 @@ export const OCCASIONS = {
       ["Posso pedir orçamento para mais de um palestrante?", "Sim. Peça orçamento para quantos quiser, sem custo, e compare as propostas antes de decidir."],
     ],
   },
+  "mentoria-para-empresas": {
+    name: "Mentoria para empresas", eb: "Mentoria", h1: "Mentoria para <span>empresas e líderes</span>",
+    link: "Mentoria para empresas e líderes", listTitle: "Mentores para a sua empresa",
+    match: /mentor/i,
+    title: "Mentoria para empresas e líderes | SpeakerConnect",
+    desc: "Mentores para programas de líderes, carreira e gestão nas empresas. Veja os perfis revisados pela nossa equipe e peça orçamento sem custo.",
+    lead: "Programas de mentoria para líderes, equipes e empresários, com profissionais revisados pela nossa equipe. Compare os perfis e peça orçamento sem custo.",
+    cats: ["Liderança", "Gestão de Pessoas e RH", "Empreendedorismo"],
+    blocks: [
+      ["Palestra ou mentoria?", "A palestra provoca a reflexão em um encontro, para muita gente. A mentoria acompanha um grupo menor, ou uma pessoa, ao longo de alguns encontros, para transformar a reflexão em prática."],
+      ["Quando faz sentido", "Na formação de novos líderes, em promoções e mudanças de área, em programas de desenvolvimento e sucessão, e para empresários que querem organizar a gestão do negócio."],
+      ["Como contratar", "Peça orçamento contando o objetivo, quem vai participar, quantos encontros você imagina e se prefere presencial ou online. O mentor responde com uma proposta e vocês acertam os detalhes pela plataforma."],
+    ],
+    faq: [
+      ["A mentoria é individual ou em grupo?", "Depende do mentor e do objetivo. Informe no pedido quantas pessoas vão participar e a proposta vem no formato certo."],
+      ["Quantos encontros tem um programa?", "Cada mentor tem o seu formato. Conte no pedido o que você espera e compare as propostas antes de decidir."],
+      ["Dá para começar com uma palestra e seguir com mentoria?", "Dá, sim. Uma palestra para todos abre o tema, e a mentoria aprofunda com os líderes. Peça as duas coisas no mesmo orçamento."],
+      ["Pedir orçamento tem custo?", "Não. Peça para quantos mentores quiser e compare as propostas."],
+    ],
+  },
   "seguranca-do-trabalho": {
     name: "Segurança do Trabalho", eb: "Segurança do Trabalho", h1: "Palestras sobre <span>segurança do trabalho</span>",
     title: "Palestras sobre segurança do trabalho para empresas | SpeakerConnect",
@@ -1079,17 +1099,18 @@ export const OCCASIONS = {
 
 function occasionHtml(o, rows) {
   const score = (s) => (s.categories || []).reduce((n, c) => n + (o.cats.indexOf(c) === 0 ? 2 : o.cats.includes(c) ? 1 : 0), 0);
-  const list = rows.filter((s) => score(s) > 0).sort((a, b) => score(b) - score(a));
+  const list = o.match ? rows.filter((s) => o.match.test([s.headline, s.bio, s.topics].join(" ")))
+    : rows.filter((s) => score(s) > 0).sort((a, b) => score(b) - score(a));
   const rec = `/?indicar=${encodeURIComponent(o.cats[0])}#indicacao`;
   const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return `<section class="ab-hero"><div class="wrap"><p class="ab-eb">${escHtml(o.eb)}</p><h1>${o.h1}</h1><p class="ab-lead">${escHtml(o.lead)}</p>` +
     `<div class="ab-btns" style="margin-top:22px"><a class="btn spot" href="#lista">Ver palestrantes</a><a class="btn ghost" href="${rec}">Quero ajuda para escolher</a></div></div></section>` +
     '<section class="tm-occ"><div class="wrap"><div class="occ-blocks">' + o.blocks.map(([h, p]) => `<article><h2>${escHtml(h)}</h2><p>${escHtml(p)}</p></article>`).join("") + "</div></div></section>" +
-    '<section class="tm-sp" id="lista"><div class="wrap"><div class="sec-head"><div><h2>' + (list.length ? "Palestrantes para " + escHtml(o.name) : "Palestrantes para " + escHtml(o.name) + ": a gente indica") + "</h2>" +
+    '<section class="tm-sp" id="lista"><div class="wrap"><div class="sec-head"><div><h2>' + (o.listTitle ? escHtml(o.listTitle) : list.length ? "Palestrantes para " + escHtml(o.name) : "Palestrantes para " + escHtml(o.name) + ": a gente indica") + "</h2>" +
     '<p class="muted">Perfis revisados pela nossa equipe. Presencial e online. Pedir orçamento é grátis.</p></div></div>' +
     (list.length ? '<div class="grid">' + list.map(spCard).join("") + "</div>"
       : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="${rec}">Pedir indicação</a></div>`) +
-    '<p class="tm-more">Veja também: ' + Object.keys(OCCASIONS).filter((k) => OCCASIONS[k] !== o).map((k) => `<a href="/palestras/${k}">Palestras para ${escHtml(OCCASIONS[k].name)}</a>`).join(" · ") +
+    '<p class="tm-more">Veja também: ' + Object.keys(OCCASIONS).filter((k) => OCCASIONS[k] !== o).map((k) => `<a href="/palestras/${k}">${escHtml(OCCASIONS[k].link || "Palestras para " + OCCASIONS[k].name)}</a>`).join(" · ") +
     ' · <a href="/campanhas">calendário de campanhas</a> · <a href="/palestras">todos os temas</a></p></div></section>' +
     '<section class="tm-faq faq"><div class="wrap"><h2>Perguntas frequentes</h2>' + o.faq.map(([q, a]) => `<details><summary>${escHtml(q)}</summary><p>${escHtml(a)}</p></details>`).join("") + "</div></section>" +
     `<script type="application/ld+json">${JSON.stringify(faqLd).replace(/</g, "\\u003c")}</script>` +
@@ -1103,7 +1124,7 @@ async function themePages(request, env) {
   if (!res.ok || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return res;
   const [cats, rows] = await Promise.all([
     publicSpeakers(env, "select=name&active=eq.true&order=sort", "categories").then((r) => r.map((c) => c.name).filter(Boolean)),
-    publicSpeakers(env, "select=id,public_name,headline,city,uf,categories,formats,fee_from_cents,photo_url,invoice,verified_until&status=eq.approved&order=verified_until.desc.nullslast,updated_at.desc&limit=500"),
+    publicSpeakers(env, "select=id,public_name,headline,bio,topics,city,uf,categories,formats,fee_from_cents,photo_url,invoice,verified_until&status=eq.approved&order=verified_until.desc.nullslast,updated_at.desc&limit=500"),
   ]);
   let kind = "index", theme = null, title = "Palestras por tema | SpeakerConnect", desc = "Palestras de liderança, saúde mental e NR-1, SIPAT, vendas, gestão de pessoas e mais. Veja os palestrantes e peça orçamento sem custo.";
   if (url.pathname === "/campanhas") {
