@@ -1,7 +1,7 @@
 // Testes do servidor com Supabase, Mercado Pago e Resend de mentira. Rodar: node --test test/worker.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { mpSignatureValid, split, brl, seal, makeState, chargePlan, balanceStep, balanceMails, addDays, todaySP, cleanLead } from "../worker.js";
+import worker, { mpSignatureValid, split, brl, seal, makeState, chargePlan, balanceStep, balanceMails, addDays, todaySP, cleanLead, imageKind } from "../worker.js";
 
 const SPEAKER = "00000000-0000-0000-0000-000000000001";
 const COMPANY = "00000000-0000-0000-0000-000000000003";
@@ -527,4 +527,15 @@ test("revisão: separa correções de sugestões e tira repetições da IA", asy
   const flags = c.fix.concat(c.tip);
   const out = dropRepeats(["Apresentação abaixo do ideal (237 vs 300+ caracteres)", "Sem vídeo de apresentação", "Títulos das palestras alinhados com os temas"], flags);
   assert.deepEqual(out, ["Títulos das palestras alinhados com os temas"]);
+});
+
+test("foto pela equipe: reconhece o tipo da imagem e só a equipe pode subir", async () => {
+  assert.equal(imageKind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0])), "image/jpeg");
+  assert.equal(imageKind(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])), "image/png");
+  assert.equal(imageKind(new TextEncoder().encode("<svg onload=alert(1)>")), null);
+  const { call } = await setup();
+  const r = await call("/api/admin/foto?id=" + SPEAKER, { method: "POST", token: "a.b.ana" });
+  assert.equal(r.status, 403);
+  const r2 = await call("/api/admin/foto?id=" + SPEAKER, { method: "POST" });
+  assert.equal(r2.status, 403);
 });

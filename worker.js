@@ -1647,6 +1647,41 @@ async function iaRevisaoPost({ request, env, ctx }) {
   });
 }
 
+// ---------- POST /api/admin/foto?id=<palestrante> (equipe) ----------
+// A equipe sobe a foto que o palestrante mandou por WhatsApp. Vai para o mesmo lugar das fotos enviadas pelo app.
+const IMG_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+export function imageKind(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  if (bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+async function adminFotoPost({ request, env }) {
+  if (!configured(env)) return json(503, { error: "Recurso indisponível no momento." });
+  if (!originAllowed(request, env)) return json(403, { error: "Origem não permitida." });
+  const me = await currentUser(request, env);
+  if (!me || me.profile.role !== "admin") return json(403, { error: "Somente a equipe." });
+  const id = new URL(request.url).searchParams.get("id") || "";
+  if (!UUID.test(id)) return json(400, { error: "Palestrante inválido." });
+  const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=id`);
+  if (!s) return json(404, { error: "Palestrante não encontrado." });
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) return json(400, { error: "A foto precisa ter até 5 MB." });
+  const type = imageKind(bytes);
+  if (!type) return json(400, { error: "Use uma foto JPG, PNG ou WebP." });
+  const path = `${id}/foto-${Date.now()}.${IMG_TYPES[type]}`;
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const r = await fetch(`${base}/storage/v1/object/fotos/${path}`, {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY, "Content-Type": type, "x-upsert": "false" },
+    body: bytes,
+  });
+  if (!r.ok) { console.error("foto: upload falhou:", r.status, (await r.text()).slice(0, 200)); return json(502, { error: "Não foi possível salvar a foto." }); }
+  const url = `${base}/storage/v1/object/public/fotos/${path}`;
+  await sb(env, `/rest/v1/speakers?id=eq.${id}`, { method: "PATCH", body: { photo_url: url }, prefer: "return=minimal" });
+  return json(200, { ok: true, photo_url: url });
+}
+
 const routes = {
   "/api/mp/config": { GET: mpConfigGet },
   "/api/mp/pagar": { POST: pagarPost },
@@ -1661,6 +1696,7 @@ const routes = {
   "/api/assistente": { POST: assistentePost },
   "/api/ia/perfil": { POST: iaPerfilPost },
   "/api/ia/revisao": { POST: iaRevisaoPost },
+  "/api/admin/foto": { POST: adminFotoPost },
 };
 
 // www e http viram o endereço oficial (https://speakerconnect.com.br), para o Google não dividir as páginas em três.

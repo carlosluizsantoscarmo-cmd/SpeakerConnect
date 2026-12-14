@@ -309,6 +309,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         (s.status !== "approved" && s.status !== "draft" ? '<button class="ok" data-a="approve" data-id="' + s.id + '">Aprovar</button>' : "") +
         (s.status === "pending" ? '<button class="bad" data-a="reject" data-id="' + s.id + '">Pedir ajustes</button>' : "") +
         (s.status !== "draft" ? '<button class="ghost" data-a="aireview" data-id="' + s.id + '">Revisar com IA</button>' : "") +
+        '<button class="ghost" data-a="photo" data-id="' + s.id + '">' + (s.photo_url ? "Trocar foto" : "Subir foto") + "</button>" +
         (s.status === "approved" ? '<a class="btn ghost" style="padding:6px 12px;font-size:13px;color:var(--ink)" href="/palestrante.html?id=' + s.id + '" target="_blank">Ver página</a><button class="bad" data-a="suspend" data-id="' + s.id + '">Suspender</button>' : "") +
         (s.status === "approved" && !verified(s) ? '<button class="ghost" data-a="seal" data-id="' + s.id + '">Dar selo</button>' : "") +
         (verified(s) ? '<button class="ghost" data-a="unseal" data-id="' + s.id + '">Tirar selo</button>' : "") +
@@ -345,6 +346,21 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
           .then(function (t) { if (t !== null) up({ status: "approved", review_note: null }, s.public_name + " aprovado."); });
       }
       return up({ status: "approved", review_note: null }, s.public_name + " aprovado. Ele recebe um e-mail.");
+    }
+    if (a === "photo") {
+      var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp";
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (f.size > 5 * 1024 * 1024) { toast("A foto precisa ter até 5 MB."); return; }
+        btn.disabled = true; var t1 = btn.textContent; btn.textContent = "Enviando…";
+        sb.auth.getSession().then(function (r) {
+          var t = r.data && r.data.session && r.data.session.access_token;
+          return fetch("/api/admin/foto?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": f.type || "application/octet-stream", Authorization: "Bearer " + t }, body: f });
+        }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) throw new Error(d.error || "Não foi possível concluir."); return d; }); })
+          .then(function () { toast("Foto de " + s.public_name + " atualizada."); refresh(); })
+          .catch(function (err) { btn.disabled = false; btn.textContent = t1; toast("Erro: " + err.message); });
+      };
+      inp.click(); return;
     }
     if (a === "aireview") {
       btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Revisando…";
