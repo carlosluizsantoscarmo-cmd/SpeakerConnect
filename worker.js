@@ -944,10 +944,10 @@ export function leadBox(theme, title) {
     `<ul role="list"><li>Sem custo e sem compromisso</li><li>Sem precisar criar conta</li><li>Curadoria feita pela nossa equipe</li></ul></div>` +
     `<form class="lead-form" id="lead-form" novalidate>` +
     `<div class="lf-row"><label>Seu nome<input name="name" autocomplete="name" required maxlength="120"></label><label>Empresa<input name="company" autocomplete="organization" required maxlength="160"></label></div>` +
-    `<div class="lf-row"><label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="200"></label><label>WhatsApp <span class="opt">(opcional)</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30"></label></div>` +
+    `<div class="lf-row"><label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="200"></label><label>WhatsApp<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required></label></div>` +
     `<label>Tema da palestra<select name="theme" id="lf-theme" required><option value="">Escolha um tema</option><option selected>${t}</option><option>Ainda não sei, quero sugestões</option></select></label>` +
     `<div class="lf-row"><label>Data do evento <span class="opt">(se já souber)</span><input name="event_date" type="date"></label><label>Formato<select name="format"><option value="presencial">Presencial</option><option value="online">Online</option><option value="indefinido">Ainda não sei</option></select></label></div>` +
-    `<div class="lf-row"><label>Cidade do evento <span class="opt">(opcional)</span><input name="place" maxlength="120"></label><label>Público <span class="opt">(nº de pessoas)</span><input name="audience" type="number" min="1" max="100000" inputmode="numeric"></label></div>` +
+    `<div class="lf-row"><label>Cidade do evento<input name="place" maxlength="120" required placeholder="Ex.: Serra/ES"></label><label>Público <span class="opt">(nº de pessoas)</span><input name="audience" type="number" min="1" max="100000" inputmode="numeric"></label></div>` +
     `<label>Conte mais sobre o evento <span class="opt">(opcional)</span><textarea name="message" rows="3" maxlength="2000" placeholder="Objetivo, perfil do público, duração..."></textarea></label>` +
     `<label class="hp" aria-hidden="true">Site<input name="website" tabindex="-1" autocomplete="off"></label>` +
     `<p class="lf-msg" id="lf-msg" role="status" aria-live="polite"></p><button class="btn spot" type="submit" id="lf-go">Quero indicações grátis</button>` +
@@ -1404,6 +1404,11 @@ export function cleanLead(b, today = todaySP()) {
   if (lead.company.length < 2) return { error: lead.kind === "entidade" ? "Informe o nome da entidade." : "Informe a empresa." };
   if (!EMAIL_OK.test(lead.email)) return { error: "Informe um e-mail válido." };
   if (!lead.theme) return { error: "Escolha o tema." };
+  if (lead.kind === "indicacao") {
+    const ph = (lead.phone || "").replace(/\D/g, "");
+    if (ph.length < 10 || ph.length > 13) return { error: "Informe seu WhatsApp com DDD." };
+    if (!lead.place || lead.place.length < 2) return { error: "Informe a cidade do evento." };
+  }
   return { lead };
 }
 

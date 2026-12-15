@@ -424,6 +424,7 @@
       [].forEach.call(f.querySelectorAll(".bad"), function (x) { x.classList.remove("bad"); });
       var need = o.need.filter(function (k) { return !F[k].value.trim(); });
       if (!need.length && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(F.email.value.trim())) need = ["email"];
+      if (!need.length && o.kind === "indicacao") { var pd = F.phone.value.replace(/\D/g, ""); if (pd.length < 10 || pd.length > 13) { F.phone.classList.add("bad"); F.phone.focus(); return say("Informe seu WhatsApp com DDD.", true); } }
       if (need.length) { need.forEach(function (k) { F[k].classList.add("bad"); }); F[need[0]].focus(); return say(need[0] === "email" && F.email.value ? "Confira o e-mail." : "Preencha os campos destacados.", true); }
       var body = { kind: o.kind, elapsed: Date.now() - shown, source: (document.referrer || "").slice(0, 200) };
       [].forEach.call(F, function (el) { if (el.name) body[el.name] = el.value; });
@@ -450,7 +451,7 @@
       // tema vindo do link "Pedir indicação" do menu de temas (?indicar=Tema)
       var pre = new URLSearchParams(location.search).get("indicar");
       if (pre && [].some.call(F.theme.options, function (o) { return o.text === pre; })) F.theme.value = pre;
-      bindLead(f, { kind: "indicacao", msg: "#lf-msg", go: "#lf-go", need: ["name", "company", "email", "theme"],
+      bindLead(f, { kind: "indicacao", msg: "#lf-msg", go: "#lf-go", need: ["name", "company", "phone", "email", "theme", "place"],
         doneTitle: "Pedido recebido! 🎤", doneText: "Nossa equipe vai responder em até 1 dia útil com sugestões de palestrantes para o seu evento.",
         waText: "Olá! Acabei de pedir uma indicação de palestrante pelo site." });
     }
