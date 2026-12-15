@@ -1647,7 +1647,7 @@ async function iaRevisaoPost({ request, env, ctx }) {
   });
 }
 
-// ---------- POST /api/admin/foto?id=<palestrante> (equipe) ----------
+// ---------- POST /api/admin/foto?id=<palestrante>[&tipo=logo para empresa] (equipe) ----------
 // A equipe sobe a foto que o palestrante mandou por WhatsApp. Vai para o mesmo lugar das fotos enviadas pelo app.
 const IMG_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export function imageKind(bytes) {
@@ -1661,15 +1661,16 @@ async function adminFotoPost({ request, env }) {
   if (!originAllowed(request, env)) return json(403, { error: "Origem não permitida." });
   const me = await currentUser(request, env);
   if (!me || me.profile.role !== "admin") return json(403, { error: "Somente a equipe." });
-  const id = new URL(request.url).searchParams.get("id") || "";
-  if (!UUID.test(id)) return json(400, { error: "Palestrante inválido." });
-  const s = await one(env, `/rest/v1/speakers?id=eq.${id}&select=id`);
-  if (!s) return json(404, { error: "Palestrante não encontrado." });
+  const qs = new URL(request.url).searchParams, id = qs.get("id") || "", logo = qs.get("tipo") === "logo";
+  const table = logo ? "companies" : "speakers", who = logo ? "Empresa" : "Palestrante";
+  if (!UUID.test(id)) return json(400, { error: who + " inválido." });
+  const s = await one(env, `/rest/v1/${table}?id=eq.${id}&select=id`);
+  if (!s) return json(404, { error: who + " não encontrado." });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (!bytes.length || bytes.length > 5 * 1024 * 1024) return json(400, { error: "A foto precisa ter até 5 MB." });
   const type = imageKind(bytes);
   if (!type) return json(400, { error: "Use uma foto JPG, PNG ou WebP." });
-  const path = `${id}/foto-${Date.now()}.${IMG_TYPES[type]}`;
+  const path = `${id}/${logo ? "logo" : "foto"}-${Date.now()}.${IMG_TYPES[type]}`;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const r = await fetch(`${base}/storage/v1/object/fotos/${path}`, {
     method: "POST",
@@ -1678,7 +1679,7 @@ async function adminFotoPost({ request, env }) {
   });
   if (!r.ok) { console.error("foto: upload falhou:", r.status, (await r.text()).slice(0, 200)); return json(502, { error: "Não foi possível salvar a foto." }); }
   const url = `${base}/storage/v1/object/public/fotos/${path}`;
-  await sb(env, `/rest/v1/speakers?id=eq.${id}`, { method: "PATCH", body: { photo_url: url }, prefer: "return=minimal" });
+  await sb(env, `/rest/v1/${table}?id=eq.${id}`, { method: "PATCH", body: logo ? { logo_url: url } : { photo_url: url }, prefer: "return=minimal" });
   return json(200, { ok: true, photo_url: url });
 }
 

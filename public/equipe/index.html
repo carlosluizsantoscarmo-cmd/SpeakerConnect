@@ -336,6 +336,22 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       (doc.back_path ? ' · <a href="#" data-doc="' + e(doc.back_path) + '">ver verso</a>' : "") +
       (doc.terms_version ? " · termo aceito " + d(doc.terms_at) : ' · <b style="color:var(--err)">termo não aceito</b>') + "</div>";
   }
+  // a equipe sobe a foto do palestrante ou a logo da empresa (vai para o mesmo lugar do app)
+  function pickImage(id, kind, btn, okMsg) {
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp";
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      if (f.size > 5 * 1024 * 1024) { toast("A imagem precisa ter até 5 MB."); return; }
+      btn.disabled = true; var t1 = btn.textContent; btn.textContent = "Enviando…";
+      sb.auth.getSession().then(function (r) {
+        var t = r.data && r.data.session && r.data.session.access_token;
+        return fetch("/api/admin/foto?id=" + encodeURIComponent(id) + (kind === "logo" ? "&tipo=logo" : ""), { method: "POST", headers: { "Content-Type": f.type || "application/octet-stream", Authorization: "Bearer " + t }, body: f });
+      }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) throw new Error(d.error || "Não foi possível concluir."); return d; }); })
+        .then(function () { toast(okMsg); refresh(); })
+        .catch(function (err) { btn.disabled = false; btn.textContent = t1; toast("Erro: " + err.message); });
+    };
+    inp.click();
+  }
   function speakerAction(a, id, btn) {
     var s = data.speakers.filter(function (x) { return x.id === id; })[0];
     var up = function (patch, msg) { btn.disabled = true; return sb.from("speakers").update(patch).eq("id", id).then(function (r) { if (!fail(r)) { toast(msg); refresh(); } else btn.disabled = false; }); };
@@ -347,21 +363,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       }
       return up({ status: "approved", review_note: null }, s.public_name + " aprovado. Ele recebe um e-mail.");
     }
-    if (a === "photo") {
-      var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp";
-      inp.onchange = function () {
-        var f = inp.files && inp.files[0]; if (!f) return;
-        if (f.size > 5 * 1024 * 1024) { toast("A foto precisa ter até 5 MB."); return; }
-        btn.disabled = true; var t1 = btn.textContent; btn.textContent = "Enviando…";
-        sb.auth.getSession().then(function (r) {
-          var t = r.data && r.data.session && r.data.session.access_token;
-          return fetch("/api/admin/foto?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": f.type || "application/octet-stream", Authorization: "Bearer " + t }, body: f });
-        }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) throw new Error(d.error || "Não foi possível concluir."); return d; }); })
-          .then(function () { toast("Foto de " + s.public_name + " atualizada."); refresh(); })
-          .catch(function (err) { btn.disabled = false; btn.textContent = t1; toast("Erro: " + err.message); });
-      };
-      inp.click(); return;
-    }
+    if (a === "photo") { pickImage(id, "foto", btn, "Foto de " + s.public_name + " atualizada."); return; }
     if (a === "aireview") {
       btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Revisando…";
       return api("/api/ia/revisao", { id: id }).then(function (r) {
@@ -613,12 +615,54 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         return '<div class="lgi"><div class="lgimg"><img src="' + e(x.logo_url) + '" alt=""></div><b>' + e(x.company_name) + '</b><div class="acts"><button class="ok" data-lg="approved" data-id="' + x.id + '">Aprovar</button><button class="ghost" data-lg="rejected" data-id="' + x.id + '">Recusar</button></div></div>';
       }).join("") + "</div>" : '<p style="margin:0;font-size:14px">Nenhuma logo esperando aprovação.</p>') + "</div>";
     if (!c.length) html += '<div class="empty">Nenhuma empresa cadastrada ainda.</div>';
-    else html += '<div class="scroll"><table><thead><tr><th>Empresa</th><th>Contato</th><th class="hide">Local</th><th>Logo</th><th>Pedidos</th><th class="hide">Cadastro</th></tr></thead><tbody>' + c.map(function (x) {
+    else html += '<div class="scroll"><table><thead><tr><th>Empresa</th><th>Contato</th><th class="hide">Local</th><th>Logo no site</th><th>Pedidos</th><th>Ações</th></tr></thead><tbody>' + c.map(function (x) {
       var p = data.prof[x.id] || {}, n = data.quotes.filter(function (q) { return q.company_id === x.id; }).length;
-      return "<tr><td><b>" + e(x.company_name) + "</b>" + (x.cnpj ? '<div class="sub">CNPJ ' + e(x.cnpj) + "</div>" : "") + "</td><td>" + e(p.name || "") + '<div class="sub">' + e(p.email || "") + (p.phone ? " · " + e(p.phone) : "") + "</div></td>" +
-        '<td class="hide">' + e([x.city, x.uf].filter(Boolean).join("/") || "—") + "</td><td>" + (LOGO_ST[x.logo_status] && x.logo_url ? '<span class="pill ' + LOGO_ST[x.logo_status][1] + '">' + LOGO_ST[x.logo_status][0] + "</span>" + (x.logo_status === "approved" ? ' <button class="ghost" data-lg="rejected" data-id="' + x.id + '" style="padding:4px 10px;font-size:12px">Tirar do site</button>' : "") : "—") + "</td><td>" + n + '</td><td class="hide">' + d(x.created_at) + "</td></tr>";
+      var miss = [!x.logo_url && "logo", !p.phone && "WhatsApp", !x.cnpj && "CNPJ", !x.city && "cidade"].filter(Boolean);
+      return '<tr><td><div class="who-cell"><span class="av">' + (/^https:/.test(x.logo_url || "") ? '<img src="' + e(x.logo_url) + '" alt="" style="object-fit:contain;background:#fff">' : e(initials(x.company_name || "?"))) + "</span><div><b>" + e(x.company_name) + "</b>" +
+        (x.cnpj ? '<div class="sub">CNPJ ' + e(x.cnpj) + "</div>" : "") + (x.website ? '<div class="sub">' + e(x.website) + "</div>" : "") +
+        '<div class="sub">Cadastro ' + d(x.created_at) + "</div>" + (miss.length ? '<div class="sub" style="color:var(--err)">Falta: ' + e(miss.join(", ")) + "</div>" : "") + "</div></div>" +
+        '<form class="cedit" data-ce="' + x.id + '" hidden style="margin-top:10px;gap:6px;max-width:420px">' +
+        '<input name="cn" placeholder="Nome da empresa" maxlength="120" value="' + e(x.company_name || "") + '">' +
+        '<input name="cj" placeholder="CNPJ" inputmode="numeric" maxlength="18" value="' + e(x.cnpj || "") + '">' +
+        '<input name="nm" placeholder="Nome do contato" maxlength="100" value="' + e(p.name || "") + '">' +
+        '<input name="ph" placeholder="WhatsApp com DDD" inputmode="tel" maxlength="20" value="' + e(p.phone || "") + '">' +
+        '<div style="display:flex;gap:6px"><input name="ci" placeholder="Cidade" maxlength="60" style="flex:2" value="' + e(x.city || "") + '"><input name="uf" placeholder="UF" maxlength="2" style="flex:1;text-transform:uppercase" value="' + e(x.uf || "") + '"></div>' +
+        '<input name="ws" placeholder="Site" maxlength="200" value="' + e(x.website || "") + '">' +
+        '<div class="acts"><button class="ok" type="submit">Salvar</button><button class="ghost" type="button" data-cx="' + x.id + '">Cancelar</button></div></form></td>' +
+        "<td>" + e(p.name || "") + '<div class="sub">' + e(p.email || "") + (p.phone ? " · " + e(p.phone) : "") + "</div></td>" +
+        '<td class="hide">' + e([x.city, x.uf].filter(Boolean).join("/") || "—") + "</td><td>" + (LOGO_ST[x.logo_status] && x.logo_url ? '<span class="pill ' + LOGO_ST[x.logo_status][1] + '">' + LOGO_ST[x.logo_status][0] + "</span>" + (x.logo_status === "approved" ? ' <button class="ghost" data-lg="rejected" data-id="' + x.id + '" style="padding:4px 10px;font-size:12px">Tirar do site</button>' : "") : (x.logo_url ? '<span class="sub">Sem autorização da empresa</span>' : "—")) + "</td><td>" + n + "</td>" +
+        '<td><div class="acts"><button class="ghost" data-ca="logo" data-id="' + x.id + '">' + (x.logo_url ? "Trocar logo" : "Subir logo") + '</button><button class="ghost" data-ca="edit" data-id="' + x.id + '">Editar dados</button></div></td></tr>';
     }).join("") + "</tbody></table></div>";
     main.innerHTML = html;
+    main.querySelectorAll("[data-ca]").forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute("data-id"), x = c.filter(function (y) { return y.id === id; })[0];
+        if (b.getAttribute("data-ca") === "logo") return pickImage(id, "logo", b, "Logo de " + x.company_name + " atualizada.");
+        var f = main.querySelector('[data-ce="' + id + '"]'); f.hidden = !f.hidden; f.style.display = f.hidden ? "" : "grid";
+      };
+    });
+    main.querySelectorAll("[data-cx]").forEach(function (b) { b.onclick = function () { var f = main.querySelector('[data-ce="' + b.getAttribute("data-cx") + '"]'); f.hidden = true; f.style.display = ""; }; });
+    main.querySelectorAll("form.cedit").forEach(function (f) {
+      f.onsubmit = function (ev) {
+        ev.preventDefault();
+        var id = f.getAttribute("data-ce"), v = function (n) { return f.elements[n].value.trim(); };
+        var ph = v("ph").replace(/\D/g, ""), cj = v("cj").replace(/\D/g, ""), uf = v("uf").toUpperCase();
+        if (v("cn").length < 2) return toast("Informe o nome da empresa.");
+        if (cj && cj.length !== 14) return toast("O CNPJ tem 14 números.");
+        if (ph && (ph.length < 10 || ph.length > 13)) return toast("Confira o WhatsApp. Use o DDD.");
+        if (uf && !/^[A-Z]{2}$/.test(uf)) return toast("A UF tem 2 letras.");
+        var btn = f.querySelector("button[type=submit]"); btn.disabled = true;
+        var pj = { phone: ph || null }; if (v("nm").length >= 2) pj.name = v("nm");
+        Promise.all([
+          sb.from("companies").update({ company_name: v("cn"), cnpj: cj || null, city: v("ci") || null, uf: uf || null, website: v("ws") || null }).eq("id", id),
+          sb.from("profiles").update(pj).eq("id", id)
+        ]).then(function (rs) {
+          var bad = rs.filter(function (r) { return r.error; })[0];
+          if (bad) { btn.disabled = false; fail(bad); return; }
+          toast("Dados da empresa salvos."); refresh();
+        });
+      };
+    });
     main.querySelectorAll("[data-lg]").forEach(function (b) {
       b.onclick = function () {
         var st = b.getAttribute("data-lg");
