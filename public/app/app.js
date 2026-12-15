@@ -188,7 +188,9 @@
       (signup
         ? '<label>Você é <span class="opt">(escolha uma opção)</span></label><div class="tabs" style="margin:0"><button type="button" id="r-speaker" class="' + (tipo === "speaker" ? "on" : "") + '">Sou palestrante</button><button type="button" id="r-company" class="' + (tipo === "company" ? "on" : "") + '">Sou empresa</button></div>' +
           '<label for="nm">Seu nome</label><input id="nm" autocomplete="name" maxlength="100" required>' +
-          '<div id="cwrap"' + (tipo !== "company" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120"></div>' +
+          '<div id="cwrap"' + (tipo !== "company" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120">' +
+            '<label for="cj">CNPJ</label><input id="cj" inputmode="numeric" maxlength="18">' +
+            '<div class="row"><div style="flex:2"><label for="ci">Cidade</label><input id="ci" maxlength="60" autocomplete="address-level2"></div><div><label for="uf">UF</label>' + ufSelect("uf", "") + '</div></div></div>' +
           '<label for="ph">WhatsApp <span class="opt">(com DDD)</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">'
         : "") +
       '<label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>' +
@@ -255,11 +257,14 @@
       if (!tipo) { busy(btn, false); return fail("Escolha se você é palestrante ou empresa."); }
       if (nm.length < 2) { busy(btn, false); return fail("Informe seu nome."); }
       if (tipo === "company" && cn.length < 2) { busy(btn, false); return fail("Informe o nome da empresa."); }
+      var cjs = tipo === "company" ? val("cj").replace(/\D/g, "") : "";
+      if (tipo === "company" && cjs.length !== 14) { busy(btn, false); return fail("Informe o CNPJ da empresa (14 números)."); }
+      if (tipo === "company" && (val("ci").length < 2 || !val("uf"))) { busy(btn, false); return fail("Informe a cidade e a UF da empresa."); }
       if (tipo === "speaker" && !ph) { busy(btn, false); return fail("Informe seu WhatsApp com DDD. A equipe usa para falar com você sobre o perfil e os pedidos."); }
       if (ph && (ph.length < 10 || ph.length > 13)) { busy(btn, false); return fail("Confira o WhatsApp. Use o DDD."); }
       if (!$("tc").checked) { busy(btn, false); return fail("Marque o aceite dos termos para continuar."); }
       var data = { role: tipo, name: nm, phone: ph || null, terms_version: TERMS };
-      if (tipo === "company") data.company_name = cn;
+      if (tipo === "company") { data.company_name = cn; data.cnpj = cjs; data.city = val("ci"); data.uf = val("uf"); }
       sb.auth.signUp({ email: em, password: pw, options: { data: data, emailRedirectTo: location.origin + "/app/", captchaToken: SCCaptcha.token() } }).then(function (r) {
         busy(btn, false);
         SCCaptcha.reset();
@@ -331,7 +336,16 @@
         sb.from("speaker_documents").select("*").eq("speaker_id", user.id).maybeSingle(),
         sb.from("speaker_signatures").select("url").eq("speaker_id", user.id).maybeSingle()
       ]).then(function (r) { me = r[0].data; myDoc = r[1].data || null; mySig = (r[2] && r[2].data && r[2].data.url) || null; });
-      if (profile.role === "company") return sb.from("companies").select("*").eq("id", user.id).maybeSingle().then(function (c) { me = c.data; });
+      if (profile.role === "company") return sb.from("companies").select("*").eq("id", user.id).maybeSingle().then(function (c) {
+        me = c.data;
+        // CNPJ, cidade e UF informados no cadastro ficam guardados na conta até o primeiro acesso
+        var md = (user && user.user_metadata) || {}, patch = {};
+        if (me && !me.cnpj && /^\d{14}$/.test(md.cnpj || "")) patch.cnpj = md.cnpj;
+        if (me && !me.city && md.city) patch.city = String(md.city).slice(0, 60);
+        if (me && !me.uf && /^[A-Z]{2}$/.test(md.uf || "")) patch.uf = md.uf;
+        if (!Object.keys(patch).length) return;
+        return sb.from("companies").update(patch).eq("id", user.id).select("*").maybeSingle().then(function (u) { if (u.data) me = u.data; });
+      });
     });
   }
   function loadCats() {
@@ -565,6 +579,7 @@
       var qs = res[0];
       var open = qs.filter(function (q) { return ["requested", "proposed", "accepted"].indexOf(q.status) > -1; });
       var html = termsUpdateCard();
+      if (profile.role === "company" && companyMissing().length) html += '<div class="card" style="border:2px solid var(--spot)"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Falta: <b>' + e(companyMissing().join(", ")) + '</b>. Sem isso não é possível pedir orçamento.</p><a class="btn full" href="#/conta">Completar cadastro</a></div>';
       if (profile.role === "speaker") {
         html += speakerStatusCard();
         if (me && me.status !== "draft" && me.status !== "rejected") html += mpCard();
@@ -1263,7 +1278,9 @@
     stopTimer();
     var head = topbar("Conta");
     var co = profile.role === "company", c = me || {};
-    var html = '<form class="card" id="f" novalidate><h3>Seus dados</h3>' +
+    var miss = co ? companyMissing() : [];
+    var html = (miss.length ? '<div class="err" style="margin:0 0 12px"><b>Para pedir orçamento, falta:</b> ' + e(miss.join(", ")) + (miss.indexOf("logo") > -1 ? ". A logo é enviada no quadro abaixo do formulário." : ".") + "</div>" : "") +
+      '<form class="card" id="f" novalidate><h3>Seus dados</h3>' +
       '<label for="nm">Seu nome</label><input id="nm" maxlength="100" value="' + e(profile.name) + '">' +
       '<label for="ph">WhatsApp</label><input id="ph" type="tel" inputmode="tel" maxlength="20" value="' + e(profile.phone || "") + '"><p class="hint">Só é mostrado para a outra parte depois do pagamento.</p>' +
       '<label>E-mail</label><input value="' + e(profile.email || user.email || "") + '" disabled>' +
