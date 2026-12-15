@@ -1,7 +1,7 @@
 // Testes do servidor com Supabase, Mercado Pago e Resend de mentira. Rodar: node --test test/worker.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { mpSignatureValid, split, brl, seal, makeState, chargePlan, balanceStep, balanceMails, addDays, todaySP, cleanLead, imageKind } from "../worker.js";
+import worker, { mpSignatureValid, split, brl, seal, makeState, chargePlan, balanceStep, balanceMails, addDays, todaySP, cleanLead, imageKind, occasionHtml, OCCASIONS, themeHtml } from "../worker.js";
 
 const SPEAKER = "00000000-0000-0000-0000-000000000001";
 const COMPANY = "00000000-0000-0000-0000-000000000003";
@@ -538,4 +538,14 @@ test("foto pela equipe: reconhece o tipo da imagem e só a equipe pode subir", a
   assert.equal(r.status, 403);
   const r2 = await call("/api/admin/foto?id=" + SPEAKER, { method: "POST" });
   assert.equal(r2.status, 403);
+});
+
+test("páginas de tema e ocasião têm o formulário de indicação na própria página", () => {
+  const o = occasionHtml(OCCASIONS["janeiro-branco"], []);
+  assert.match(o, /id="lead-form"/);
+  assert.match(o, /href="#indicacao">Quero indicações grátis/);
+  assert.doesNotMatch(o, /\?indicar=/);
+  const t = themeHtml("tema", ["Saúde Mental"], [], "Saúde Mental");
+  assert.match(t, /id="lead-form"/);
+  assert.match(t, /<option selected>Saúde Mental<\/option>/);
 });

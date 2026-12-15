@@ -934,11 +934,32 @@ function spCard(s) {
     `<div class="foot"><span class="fee">${s.fee_from_cents ? "a partir de <b>" + brlPlain(s.fee_from_cents) + "</b>" : "valor sob consulta"}</span><span class="go">Ver perfil</span></div></div></a>`;
 }
 
+// Formulário "A gente indica" dentro da página de tema/ocasião: quem chega pelo anúncio pede sem sair da página.
+// Mesmos campos do formulário da página inicial (o site.js envia para /api/indicacao e leva para /obrigado).
+export function leadBox(theme, title) {
+  const t = escHtml(theme);
+  return `<section class="rec" id="indicacao"><div class="wrap"><div class="lead-intro"><p class="eyebrow">Atendimento da equipe</p>` +
+    `<h2 style="color:#fff">${escHtml(title || "Não sabe quem escolher?")} <span class="hl">A gente indica.</span></h2>` +
+    `<p>Conte como é o seu evento e a nossa equipe responde em até 1 dia útil com 2 ou 3 palestrantes que combinam com o tema, o público e o orçamento.</p>` +
+    `<ul role="list"><li>Sem custo e sem compromisso</li><li>Sem precisar criar conta</li><li>Curadoria feita pela nossa equipe</li></ul></div>` +
+    `<form class="lead-form" id="lead-form" novalidate>` +
+    `<div class="lf-row"><label>Seu nome<input name="name" autocomplete="name" required maxlength="120"></label><label>Empresa<input name="company" autocomplete="organization" required maxlength="160"></label></div>` +
+    `<div class="lf-row"><label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="200"></label><label>WhatsApp <span class="opt">(opcional)</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30"></label></div>` +
+    `<label>Tema da palestra<select name="theme" id="lf-theme" required><option value="">Escolha um tema</option><option selected>${t}</option><option>Ainda não sei, quero sugestões</option></select></label>` +
+    `<div class="lf-row"><label>Data do evento <span class="opt">(se já souber)</span><input name="event_date" type="date"></label><label>Formato<select name="format"><option value="presencial">Presencial</option><option value="online">Online</option><option value="indefinido">Ainda não sei</option></select></label></div>` +
+    `<div class="lf-row"><label>Cidade do evento <span class="opt">(opcional)</span><input name="place" maxlength="120"></label><label>Público <span class="opt">(nº de pessoas)</span><input name="audience" type="number" min="1" max="100000" inputmode="numeric"></label></div>` +
+    `<label>Conte mais sobre o evento <span class="opt">(opcional)</span><textarea name="message" rows="3" maxlength="2000" placeholder="Objetivo, perfil do público, duração..."></textarea></label>` +
+    `<label class="hp" aria-hidden="true">Site<input name="website" tabindex="-1" autocomplete="off"></label>` +
+    `<p class="lf-msg" id="lf-msg" role="status" aria-live="polite"></p><button class="btn spot" type="submit" id="lf-go">Quero indicações grátis</button>` +
+    `<p class="lf-note">Usamos seus dados só para responder a este pedido. Veja a <a href="/privacidade">política de privacidade</a>.</p></form></div></section>`;
+}
+
 export function themeHtml(kind, cats, rows, theme) {
   const count = {};
   rows.forEach((s) => (s.categories || []).forEach((c) => { count[c] = (count[c] || 0) + 1; }));
   const rec = (c) => `/?indicar=${encodeURIComponent(c)}#indicacao`;
-  const hero = (eb, h1, lead) => `<section class="ab-hero"><div class="wrap"><p class="ab-eb">${eb}</p><h1>${h1}</h1><p class="ab-lead">${lead}</p></div></section>`;
+  const hero = (eb, h1, lead, btns) => `<section class="ab-hero"><div class="wrap"><p class="ab-eb">${eb}</p><h1>${h1}</h1><p class="ab-lead">${lead}</p>` +
+    (btns ? '<div class="ab-btns" style="margin-top:22px"><a class="btn spot" href="#indicacao">Quero indicações grátis</a><a class="btn ghost" href="#lista">Ver palestrantes</a></div>' : "") + "</div></section>";
   if (kind === "index") {
     return hero("Temas", "Palestras para cada <span>momento da empresa</span>", "Escolha o tema e veja os palestrantes. Pedir orçamento é grátis e sem compromisso.") +
       '<section class="tm-list"><div class="wrap"><ul class="tm-grid" role="list">' + cats.map((c) =>
@@ -957,14 +978,14 @@ export function themeHtml(kind, cats, rows, theme) {
   }
   const list = rows.filter((s) => (s.categories || []).includes(theme));
   const camp = CAMPAIGNS.filter((c) => c[3].includes(theme));
-  return hero("Tema", escHtml(themeTitle(theme)), escHtml(THEME_INTRO[theme] || "Encontre palestrantes sobre " + theme + " para o seu evento. Pedir orçamento é grátis e sem compromisso.")) +
-    '<section class="tm-sp"><div class="wrap"><div class="sec-head"><div><h2>' + (list.length ? list.length + (list.length === 1 ? " palestrante" : " palestrantes") + " neste tema" : "Ainda sem perfis publicados neste tema") + "</h2>" +
+  return hero("Tema", escHtml(themeTitle(theme)), escHtml(THEME_INTRO[theme] || "Encontre palestrantes sobre " + theme + " para o seu evento. Pedir orçamento é grátis e sem compromisso."), true) +
+    '<section class="tm-sp" id="lista"><div class="wrap"><div class="sec-head"><div><h2>' + (list.length ? list.length + (list.length === 1 ? " palestrante" : " palestrantes") + " neste tema" : "Ainda sem perfis publicados neste tema") + "</h2>" +
     '<p class="muted">Perfis revisados pela nossa equipe. Presencial e online.</p></div></div>' +
     (list.length ? '<div class="grid">' + list.map(spCard).join("") + "</div>"
-      : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="${rec(theme)}">Pedir indicação</a></div>`) +
+      : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="#indicacao">Pedir indicação</a></div>`) +
     (camp.length ? '<p class="tm-more">Campanhas ligadas a este tema: ' + camp.map((c) => { const ok = Object.keys(OCCASIONS).find((k) => OCCASIONS[k].name === c[1]); return (ok ? `<a href="/palestras/${ok}"><b>${escHtml(c[1])}</b></a>` : `<b>${escHtml(c[1])}</b>`) + ` (${escHtml(c[0].toLowerCase())})`; }).join(", ") + '. Veja o <a href="/campanhas">calendário completo</a>.</p>' : "") +
     '<p class="tm-more">Outros temas: ' + cats.filter((c) => c !== theme).slice(0, 8).map((c) => `<a href="/palestras/${slugify(c)}">${escHtml(c)}</a>`).join(" · ") + ' · <a href="/palestras">todos</a></p>' +
-    "</div></section>" + recCta(theme);
+    "</div></section>" + leadBox(theme);
   function recCta(t) {
     return `<section class="ab-cta"><div class="wrap"><h2>Não sabe qual palestrante escolher?</h2><p style="color:#CFCDEB;margin:0 0 18px">A nossa equipe indica 2 ou 3 nomes em até 1 dia útil, sem custo.</p>` +
       `<div class="ab-btns"><a class="btn spot" href="${t ? rec(t) : "/#indicacao"}">Pedir indicação</a><a class="btn ghost" href="/#palestrantes">Ver todos os palestrantes</a></div></div></section>`;
@@ -1097,25 +1118,23 @@ export const OCCASIONS = {
   },
 };
 
-function occasionHtml(o, rows) {
+export function occasionHtml(o, rows) {
   const score = (s) => (s.categories || []).reduce((n, c) => n + (o.cats.indexOf(c) === 0 ? 2 : o.cats.includes(c) ? 1 : 0), 0);
   const list = o.match ? rows.filter((s) => o.match.test([s.headline, s.bio, s.topics].join(" ")))
     : rows.filter((s) => score(s) > 0).sort((a, b) => score(b) - score(a));
-  const rec = `/?indicar=${encodeURIComponent(o.cats[0])}#indicacao`;
   const faqLd = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return `<section class="ab-hero"><div class="wrap"><p class="ab-eb">${escHtml(o.eb)}</p><h1>${o.h1}</h1><p class="ab-lead">${escHtml(o.lead)}</p>` +
-    `<div class="ab-btns" style="margin-top:22px"><a class="btn spot" href="#lista">Ver palestrantes</a><a class="btn ghost" href="${rec}">Quero ajuda para escolher</a></div></div></section>` +
+    `<div class="ab-btns" style="margin-top:22px"><a class="btn spot" href="#indicacao">Quero indicações grátis</a><a class="btn ghost" href="#lista">Ver palestrantes</a></div></div></section>` +
     '<section class="tm-occ"><div class="wrap"><div class="occ-blocks">' + o.blocks.map(([h, p]) => `<article><h2>${escHtml(h)}</h2><p>${escHtml(p)}</p></article>`).join("") + "</div></div></section>" +
     '<section class="tm-sp" id="lista"><div class="wrap"><div class="sec-head"><div><h2>' + (o.listTitle ? escHtml(o.listTitle) : list.length ? "Palestrantes para " + escHtml(o.name) : "Palestrantes para " + escHtml(o.name) + ": a gente indica") + "</h2>" +
     '<p class="muted">Perfis revisados pela nossa equipe. Presencial e online. Pedir orçamento é grátis.</p></div></div>' +
     (list.length ? '<div class="grid">' + list.map(spCard).join("") + "</div>"
-      : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="${rec}">Pedir indicação</a></div>`) +
+      : `<div class="empty"><h3>A gente indica um palestrante para você</h3><p class="muted">Conte como é o seu evento e a nossa equipe sugere nomes em até 1 dia útil.</p><a class="btn spot" href="#indicacao">Pedir indicação</a></div>`) +
     '<p class="tm-more">Veja também: ' + Object.keys(OCCASIONS).filter((k) => OCCASIONS[k] !== o).map((k) => `<a href="/palestras/${k}">${escHtml(OCCASIONS[k].link || "Palestras para " + OCCASIONS[k].name)}</a>`).join(" · ") +
     ' · <a href="/campanhas">calendário de campanhas</a> · <a href="/palestras">todos os temas</a></p></div></section>' +
     '<section class="tm-faq faq"><div class="wrap"><h2>Perguntas frequentes</h2>' + o.faq.map(([q, a]) => `<details><summary>${escHtml(q)}</summary><p>${escHtml(a)}</p></details>`).join("") + "</div></section>" +
     `<script type="application/ld+json">${JSON.stringify(faqLd).replace(/</g, "\\u003c")}</script>` +
-    `<section class="ab-cta"><div class="wrap"><h2>Não sabe qual palestrante escolher?</h2><p style="color:#CFCDEB;margin:0 0 18px">A nossa equipe indica 2 ou 3 nomes em até 1 dia útil, sem custo.</p>` +
-    `<div class="ab-btns"><a class="btn spot" href="${rec}">Pedir indicação</a><a class="btn ghost" href="/#palestrantes">Ver todos os palestrantes</a></div></div></section>`;
+    leadBox(o.cats[0], ({ "SIPAT": "Organizando a SIPAT?", "Janeiro Branco": "Organizando o Janeiro Branco?", "Convenção de Vendas": "Organizando a convenção?" })[o.name]);
 }
 
 async function themePages(request, env) {
