@@ -642,6 +642,11 @@
       return;
     }
     if (!/^[0-9a-f-]{36}$/.test(pid)) { go("#/"); return; }
+    var falta = companyMissing();
+    if (falta.length) {
+      shell('<div class="card"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Antes de pedir orçamento, falta informar: <b>' + e(falta.join(", ")) + '</b>. Leva um minuto e o palestrante recebe a proposta com os dados certos.</p><a class="btn full" href="#/conta?volta=' + encodeURIComponent(pid) + '">Completar cadastro</a></div>', "pedidos", head);
+      return;
+    }
     shell('<p class="boot">Carregando…</p>', "pedidos", head);
     sb.from("speakers").select("id,public_name,headline,photo_url,formats,fee_from_cents").eq("id", pid).eq("status", "approved").maybeSingle().then(function (r) {
       var s = r.data;
@@ -859,20 +864,24 @@
     });
   }
   var LOGO_ST = { pending: ["Em análise pela equipe", "warn"], approved: ["Publicada no site", "ok"], rejected: ["Recusada: envie outra imagem", "err"] };
+  function companyMissing() {
+    var c = me || {};
+    return [!c.logo_url && "logo", !(c.cnpj && String(c.cnpj).replace(/\D/g, "").length === 14) && "CNPJ", !(c.city && c.uf) && "cidade e UF"].filter(Boolean);
+  }
   function logoCard() {
     var c = me || {}, st = LOGO_ST[c.logo_status];
-    return '<div class="card" id="logocard"><h3>Empresas Parceiras</h3><p class="muted small" style="margin:4px 0 12px">Mostre a logo da sua empresa no site do SpeakerConnect, na seção Empresas Parceiras. É opcional e você pode retirar quando quiser.</p>' +
+    return '<div class="card" id="logocard"><h3>Empresas Parceiras</h3><p class="muted small" style="margin:4px 0 12px">A logo é obrigatória para pedir orçamento: ela aparece para o palestrante na proposta. Mostrar no site, na seção Empresas Parceiras, é opcional e você pode retirar quando quiser.</p>' +
       '<div class="logobox">' + (c.logo_url ? '<img src="' + e(c.logo_url) + '" alt="Logo da empresa">' : '<span class="muted small">Sem logo</span>') + "</div>" +
       (st && c.logo_consent ? '<p style="margin:10px 0 0"><span class="pill ' + st[1] + '">' + st[0] + "</span></p>" : "") +
       '<label for="lg" class="btn slim ghost" style="margin:12px 0 0;cursor:pointer">' + (c.logo_url ? "Trocar logo" : "Enviar logo") + '</label><input type="file" id="lg" accept="image/png,image/jpeg,image/webp" hidden>' +
       '<p class="hint">Use PNG com fundo transparente, se tiver. A imagem é revisada pela equipe antes de aparecer.</p>' +
       '<label class="check"><input type="checkbox" id="lgok"' + (c.logo_consent ? " checked" : "") + (c.logo_url ? "" : " disabled") + '><span>Autorizo o SpeakerConnect a exibir o nome e a logo da empresa no site, na seção Empresas Parceiras.</span></label>' +
-      (c.logo_url ? '<button class="full linkbtn" id="lgdel" type="button">Remover logo</button>' : "") + "</div>";
+      "</div>";
   }
   function bindLogo() {
     var box = $("logocard");
     if (!box) return;
-    function redraw() { return loadMe().then(function () { box.outerHTML = logoCard(); bindLogo(); }); }
+    function redraw() { return loadMe().then(function () { box.outerHTML = logoCard(); bindLogo(); var vp = hashParts().q.get("volta"); if (vp && /^[0-9a-f-]{36}$/.test(vp) && !companyMissing().length) go("#/novo-pedido?p=" + vp); }); }
     function save(patch, ok) {
       return sb.from("companies").update(patch).eq("id", user.id).then(function (r) {
         if (r.error) throw r.error;
@@ -1259,7 +1268,7 @@
       '<label for="ph">WhatsApp</label><input id="ph" type="tel" inputmode="tel" maxlength="20" value="' + e(profile.phone || "") + '"><p class="hint">Só é mostrado para a outra parte depois do pagamento.</p>' +
       '<label>E-mail</label><input value="' + e(profile.email || user.email || "") + '" disabled>' +
       (co ? '<label for="cn">Nome da empresa</label><input id="cn" maxlength="120" value="' + e(c.company_name || "") + '">' +
-        '<label for="cj">CNPJ <span class="opt">(opcional)</span></label><input id="cj" inputmode="numeric" maxlength="18" value="' + e(c.cnpj || "") + '">' +
+        '<label for="cj">CNPJ</label><input id="cj" inputmode="numeric" maxlength="18" value="' + e(c.cnpj || "") + '">' +
         '<div class="row"><div style="flex:2"><label for="ci">Cidade</label><input id="ci" maxlength="60" value="' + e(c.city || "") + '"></div><div><label for="uf">UF</label>' + ufSelect("uf", c.uf) + "</div></div>" +
         '<label for="ws">Site <span class="opt">(opcional)</span></label><input id="ws" maxlength="200" value="' + e(c.website || "") + '">' : "") +
       '<div id="msg" role="alert"></div><button class="full" id="save">Salvar</button></form>';
@@ -1286,7 +1295,9 @@
       if (!ph && profile.role === "speaker") return fail("Informe seu WhatsApp com DDD.");
       if (ph && (ph.length < 10 || ph.length > 13)) return fail("Confira o WhatsApp. Use o DDD.");
       if (co && val("cn").length < 2) return fail("Informe o nome da empresa.");
+      if (co && !cj) return fail("Informe o CNPJ da empresa.");
       if (cj && cj.length !== 14) return fail("O CNPJ tem 14 números.");
+      if (co && (val("ci").length < 2 || !val("uf"))) return fail("Informe a cidade e a UF da empresa.");
       busy(btn, true, "Salvando…");
       var jobs = [sb.from("profiles").update({ name: val("nm"), phone: ph || null }).eq("id", user.id)];
       if (co) jobs.push(sb.from("companies").update({ company_name: val("cn"), cnpj: cj || null, city: val("ci") || null, uf: val("uf") || null, website: val("ws") || null }).eq("id", user.id));
@@ -1294,7 +1305,7 @@
         busy(btn, false);
         var err = rs.filter(function (r) { return r.error; })[0];
         if (err) { logBlocked(err.error, "empresa", val("cn")); return fail(friendly(err.error)); }
-        loadMe().then(function () { toast("Dados salvos."); });
+        loadMe().then(function () { toast("Dados salvos."); var vp = hashParts().q.get("volta"); if (co && vp && /^[0-9a-f-]{36}$/.test(vp) && !companyMissing().length) go("#/novo-pedido?p=" + vp); });
       });
     };
     $("out").onclick = function () { sb.auth.signOut(); };
