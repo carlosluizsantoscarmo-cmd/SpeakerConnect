@@ -255,6 +255,7 @@
       if (!tipo) { busy(btn, false); return fail("Escolha se você é palestrante ou empresa."); }
       if (nm.length < 2) { busy(btn, false); return fail("Informe seu nome."); }
       if (tipo === "company" && cn.length < 2) { busy(btn, false); return fail("Informe o nome da empresa."); }
+      if (tipo === "speaker" && !ph) { busy(btn, false); return fail("Informe seu WhatsApp com DDD. A equipe usa para falar com você sobre o perfil e os pedidos."); }
       if (ph && (ph.length < 10 || ph.length > 13)) { busy(btn, false); return fail("Confira o WhatsApp. Use o DDD."); }
       if (!$("tc").checked) { busy(btn, false); return fail("Marque o aceite dos termos para continuar."); }
       var data = { role: tipo, name: nm, phone: ph || null, terms_version: TERMS };
@@ -1102,6 +1103,7 @@
         '<p class="hint" id="vdh">Só aparecem no perfil vídeos do <b>YouTube</b> ou do <b>Vimeo</b>. Links do Instagram, TikTok ou Google Drive não funcionam: publique o vídeo no YouTube (pode ser "não listado") e cole o link aqui.</p>' +
         '<p class="hint">Para sua segurança e a da empresa, o perfil não mostra telefone, e-mail, redes sociais nem links. Os contatos são liberados depois do pagamento.</p></div>' +
         docCard() + sigCard() +
+        (!profile.phone ? '<div class="card"><label for="wph" style="margin-top:0">Seu WhatsApp <span class="opt">(com DDD)</span></label><input id="wph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"><p class="hint">Obrigatório para enviar para análise. Não aparece no perfil: só a equipe e a empresa que contratar você veem.</p></div>' : "") +
         '<div id="msg" role="alert"></div><button class="full" id="save">' + (s.status === "draft" || s.status === "rejected" ? "Salvar rascunho" : "Salvar") + '</button>' +
         (s.status === "draft" || s.status === "rejected" ? '<button class="full spot" type="button" id="submit">Salvar e enviar para análise</button>' : "") +
         "</form>";
@@ -1166,9 +1168,14 @@
         if (!c.error && sendReview && !(myDoc && myDoc.front_path)) c.error = "Envie a foto do seu documento (frente) antes de enviar para análise.";
         if (!c.error && sendReview && !docOk(myDoc)) c.error = "Envie também a foto do verso do RG (ou RNE) antes de enviar para análise.";
         if (!c.error && sendReview && !(myDoc && myDoc.terms_version)) c.error = "Marque o aceite do termo do palestrante antes de enviar para análise.";
+        var wph = $("wph") ? val("wph").replace(/\D/g, "") : "";
+        if (!c.error && wph && (wph.length < 10 || wph.length > 13)) c.error = "Confira o WhatsApp. Use o DDD.";
+        if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
         busy(btn, true, "Salvando…");
+        (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {
+        if (pr.error) { busy(btn, false); $("msg").innerHTML = '<div class="err">' + e(friendly(pr.error)) + "</div>"; return; }
         sb.from("speakers").update(c.data).eq("id", user.id).select("*").single().then(function (r) {
           busy(btn, false);
           if (r.error) { logBlocked(r.error, "perfil", [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n")); $("msg").innerHTML = '<div class="err">' + e(friendly(r.error)) + "</div>"; return; }
@@ -1176,6 +1183,7 @@
           var draft = !sendReview && (me.status === "draft" || me.status === "rejected");
           toast(sendReview ? "Perfil enviado para análise." : draft ? "Rascunho salvo. Para publicar, clique em \u201cSalvar e enviar para análise\u201d." : "Perfil salvo.");
           if (sendReview) go("#/"); else screenProfile();
+        });
         });
       }
       $("f").onsubmit = function (ev) { ev.preventDefault(); save(false); };
@@ -1275,6 +1283,7 @@
       var btn = $("save"), ph = val("ph").replace(/\D/g, ""), cj = co ? val("cj").replace(/\D/g, "") : "";
       function fail(t) { $("msg").innerHTML = '<div class="err">' + e(t) + "</div>"; }
       if (val("nm").length < 2) return fail("Informe seu nome.");
+      if (!ph && profile.role === "speaker") return fail("Informe seu WhatsApp com DDD.");
       if (ph && (ph.length < 10 || ph.length > 13)) return fail("Confira o WhatsApp. Use o DDD.");
       if (co && val("cn").length < 2) return fail("Informe o nome da empresa.");
       if (cj && cj.length !== 14) return fail("O CNPJ tem 14 números.");
