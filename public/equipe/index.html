@@ -921,19 +921,45 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     });
   }
 
+  // mesmo critério do banco (private.has_contact): diz o que provavelmente travou a mensagem
+  function contactWhy(t, strict) {
+    var s = String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/speakerconnect\.com\.br/g, " "), out = [];
+    function hit(re, label) { var m = s.match(re); if (m) out.push({ label: label, snip: m[0].trim() }); }
+    hit(/[a-z0-9._%+-]+\s*(@|\(at\)|\[at\]|\barroba\b)\s*[a-z0-9-]+\s*(\.|\(dot\)|\bponto\b)\s*[a-z]{2,}/, "e-mail");
+    hit(/(https?:|www\.|wa\.me|api\.whatsapp|bit\.ly|linktr\.ee|t\.me\/|instagram\.com|linkedin\.com|facebook\.com|tiktok\.com|youtube\.com\/@)\S*/, "link");
+    if (!out.length) hit(/\b[a-z0-9-]{2,}\.(com|net|org|br|me|io|app|site|online|link|bio)\b/, "site ou domínio");
+    hit(/(^|[^a-z0-9._])@[a-z0-9._]{3,}/, "@ de rede social");
+    hit(/\b(whats\s*app|whatsapp|whats|wpp|zap|zapzap|telegram|e-?mail|gmail|hotmail|outlook|telefone|celular|ligacao|me liga|me ligue|liga pra mim|ligo pra voce|(meu|seu|teu) (contato|numero|zap|whats|fone|celular|email)|passa (o|seu|teu) (contato|numero)|numero de contato|contato direto|chave pix|meu pix|por fora|fora da plataforma|fora do app|fora do site|deposito em conta|conta bancaria|direto comigo|sem a plataforma)\b/, "palavra de contato");
+    if (strict) hit(/\b(instagram|insta|ig|linkedin|facebook|fb|tiktok|youtube|direct|dm|inbox|skype|signal)\b/, "rede social citada");
+    var d = s.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, " data ").replace(/\b\d{1,2}[.-]\d{1,2}[.-](19|20)\d{2}\b/g, " data ");
+    var m = d.match(/(\d[\s.()_*\/-]*){9,}/) || (!/\b(19|20)\d{2}[\s.-]+(19|20)\d{2}\b/.test(d) && d.match(/\b\d{4}[\s.-]?\d{4}\b/));
+    if (m) out.push({ label: "número que parece telefone", snip: m[0].trim() });
+    return out;
+  }
+  function markSnips(body, why) {
+    var h = e(body);
+    why.forEach(function (w) {
+      if (!w.snip || w.snip.length < 3) return;
+      var i = h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").indexOf(e(w.snip));
+      if (i > -1) h = h.slice(0, i) + "<mark>" + h.slice(i, i + e(w.snip).length) + "</mark>" + h.slice(i + e(w.snip).length);
+    });
+    return h;
+  }
   // ---------- alertas: tentativas de trocar contato antes do pagamento ----------
   function screenAlerts() {
     var a = data.attempts, FL = { chat: "Chat", pedido: "Pedido", proposta: "Proposta", perfil: "Perfil", empresa: "Empresa" };
     var count = {}; a.forEach(function (x) { count[x.user_id] = (count[x.user_id] || 0) + 1; });
     var html = '<div class="bar"><h1 class="grow">Alertas</h1><span style="color:var(--mut)">Tentativas de passar contato antes do pagamento. A mensagem foi bloqueada e não chegou à outra parte.</span></div>';
     if (!a.length) html += '<div class="empty">Nenhuma tentativa registrada.</div>';
-    else html += '<div class="scroll"><table><thead><tr><th>Quando</th><th>Quem</th><th>Onde</th><th>Texto bloqueado</th><th></th></tr></thead><tbody>' + a.map(function (x) {
+    else html += '<div class="scroll"><table><thead><tr><th>Quando</th><th>Quem</th><th>Onde</th><th>Motivo</th><th>Texto bloqueado</th><th></th></tr></thead><tbody>' + a.map(function (x) {
       var p = data.prof[x.user_id] || {}, q = x.quote_id ? data.quotes.filter(function (k) { return k.id === x.quote_id; })[0] : null;
       return "<tr><td>" + e(new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })) + "</td>" +
         "<td><b>" + e(p.name || "Conta excluída") + "</b>" + '<div class="sub">' + e(p.role === "speaker" ? "Palestrante" : p.role === "company" ? "Empresa" : "") + (p.email ? " · " + e(p.email) : "") + "</div>" +
         (count[x.user_id] > 2 ? '<span class="pill err">' + count[x.user_id] + " tentativas</span>" : "") + "</td>" +
         "<td>" + e(FL[x.field] || x.field) + (q ? '<div class="sub">' + e(q.title) + "</div>" : "") + "</td>" +
-        '<td style="max-width:420px;white-space:pre-wrap">' + e(x.body) + "</td>" +
+        (function () { var why = contactWhy(x.body, x.field !== "perfil");
+          return "<td>" + (why.length ? why.map(function (w) { return '<div><b>' + e(w.label) + "</b>" + (w.snip ? ': <span class="sub" style="display:inline">' + e(w.snip.slice(0, 60)) + "</span>" : "") + "</div>"; }).join("") : '<span class="sub">Não identificado</span>') + "</td>" +
+            '<td style="max-width:420px;white-space:pre-wrap">' + markSnips(x.body, why) + "</td>"; })() +
         '<td><button class="ghost" data-del="' + e(x.id) + '" style="padding:6px 12px;font-size:13px">Apagar</button></td></tr>';
     }).join("") + "</tbody></table></div>";
     main.innerHTML = html;

@@ -54,6 +54,28 @@
   }
 
   // texto recusado por conter contato: registra a tentativa para a equipe (o banco confere de novo)
+  // mesmo critério do banco (private.has_contact): diz o que provavelmente travou a mensagem
+  function contactWhy(t, strict) {
+    var s = String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/speakerconnect\.com\.br/g, " "), out = [];
+    function hit(re, label) { var m = s.match(re); if (m) out.push({ label: label, snip: m[0].trim() }); }
+    hit(/[a-z0-9._%+-]+\s*(@|\(at\)|\[at\]|\barroba\b)\s*[a-z0-9-]+\s*(\.|\(dot\)|\bponto\b)\s*[a-z]{2,}/, "e-mail");
+    hit(/(https?:|www\.|wa\.me|api\.whatsapp|bit\.ly|linktr\.ee|t\.me\/|instagram\.com|linkedin\.com|facebook\.com|tiktok\.com|youtube\.com\/@)\S*/, "link");
+    if (!out.length) hit(/\b[a-z0-9-]{2,}\.(com|net|org|br|me|io|app|site|online|link|bio)\b/, "site ou domínio");
+    hit(/(^|[^a-z0-9._])@[a-z0-9._]{3,}/, "@ de rede social");
+    hit(/\b(whats\s*app|whatsapp|whats|wpp|zap|zapzap|telegram|e-?mail|gmail|hotmail|outlook|telefone|celular|ligacao|me liga|me ligue|liga pra mim|ligo pra voce|(meu|seu|teu) (contato|numero|zap|whats|fone|celular|email)|passa (o|seu|teu) (contato|numero)|numero de contato|contato direto|chave pix|meu pix|por fora|fora da plataforma|fora do app|fora do site|deposito em conta|conta bancaria|direto comigo|sem a plataforma)\b/, "palavra de contato");
+    if (strict) hit(/\b(instagram|insta|ig|linkedin|facebook|fb|tiktok|youtube|direct|dm|inbox|skype|signal)\b/, "rede social citada");
+    var d = s.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, " data ").replace(/\b\d{1,2}[.-]\d{1,2}[.-](19|20)\d{2}\b/g, " data ");
+    var m = d.match(/(\d[\s.()_*\/-]*){9,}/) || (!/\b(19|20)\d{2}[\s.-]+(19|20)\d{2}\b/.test(d) && d.match(/\b\d{4}[\s.-]?\d{4}\b/));
+    if (m) out.push({ label: "número que parece telefone", snip: m[0].trim() });
+    return out;
+  }
+  // mensagem de bloqueio com o trecho que provavelmente travou, para a pessoa saber o que trocar
+  function blockedMsg(err, body, strict) {
+    var m = friendly(err);
+    if (!/^Por segurança/.test(String((err && err.message) || ""))) return m;
+    var w = contactWhy(body, strict)[0];
+    return w ? m + " O trecho que parece contato (" + w.label + "): “" + w.snip.slice(0, 60) + "”. Se for um número de registro profissional, escreva com pontos (ex.: CRN 19.100.916)." : m;
+  }
   function logBlocked(err, field, body, qid) {
     var m = String((err && err.message) || "");
     if (!/^Por segurança/.test(m) || !body) return;
@@ -703,7 +725,7 @@
           audience: aud > 0 ? aud : null, duration_min: parseInt(val("du"), 10) || null, message: val("ms") || null
         }).select("id").single().then(function (r) {
           busy(btn, false);
-          if (r.error) { logBlocked(r.error, "pedido", [title, val("ms")].join("\n")); return fail(friendly(r.error)); }
+          if (r.error) { logBlocked(r.error, "pedido", [title, val("ms")].join("\n")); return fail(blockedMsg(r.error, [title, val("ms")].join("\n"), true)); }
           toast("Pedido enviado. Avisamos o palestrante.");
           adsConversion("orcamento");
           go("#/pedido?id=" + r.data.id);
@@ -852,7 +874,7 @@
           var b = this.querySelector("button"); b.disabled = true;
           sb.from("quote_messages").insert({ quote_id: Q.id, body: body }).then(function (r) {
             b.disabled = false;
-            if (r.error) { logBlocked(r.error, "chat", body, Q.id); toast(friendly(r.error)); return; }
+            if (r.error) { logBlocked(r.error, "chat", body, Q.id); toast(blockedMsg(r.error, body, true)); return; }
             load().then(render);
           });
         };
@@ -1212,7 +1234,7 @@
         if (pr.error) { busy(btn, false); $("msg").innerHTML = '<div class="err">' + e(friendly(pr.error)) + "</div>"; return; }
         sb.from("speakers").update(c.data).eq("id", user.id).select("*").single().then(function (r) {
           busy(btn, false);
-          if (r.error) { logBlocked(r.error, "perfil", [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n")); $("msg").innerHTML = '<div class="err">' + e(friendly(r.error)) + "</div>"; return; }
+          if (r.error) { var bt = [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n"); logBlocked(r.error, "perfil", bt); $("msg").innerHTML = '<div class="err">' + e(blockedMsg(r.error, bt, false)) + "</div>"; return; }
           me = r.data;
           var draft = !sendReview && (me.status === "draft" || me.status === "rejected");
           toast(sendReview ? "Perfil enviado para análise." : draft ? "Rascunho salvo. Para publicar, clique em \u201cSalvar e enviar para análise\u201d." : "Perfil salvo.");
