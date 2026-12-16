@@ -551,3 +551,9 @@ test("páginas de tema e ocasião têm o formulário de indicação na própria 
   assert.match(t, /id="lead-form"/);
   assert.match(t, /<option selected>Saúde Mental<\/option>/);
 });
+
+test("conferência do documento por IA exige login", async () => {
+  const { call } = await setup();
+  const r = await call("/api/doc-check", { method: "POST" });
+  assert.ok([401, 503].includes(r.status));
+});

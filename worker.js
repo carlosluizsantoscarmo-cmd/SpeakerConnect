@@ -1707,6 +1707,53 @@ async function adminFotoPost({ request, env }) {
   return json(200, { ok: true, photo_url: url });
 }
 
+// ---------- POST /api/doc-check (palestrante: o próprio documento; equipe: ?id=) ----------
+// A IA olha o arquivo e diz só se parece um documento de identidade legível. Não transcreve números nem guarda a imagem.
+const DOC_CHECK = `Você confere arquivos enviados como documento de identificação de palestrantes de uma plataforma brasileira.
+Diga apenas se o arquivo é um documento oficial de identificação com foto (RG, CNH, RNE/CRNM, passaporte ou carteira de conselho profissional) e se está legível.
+Não transcreva números, datas ou outros dados pessoais. Não descreva a pessoa.
+Responda só com JSON: {"documento": true|false, "tipo": "RG"|"CNH"|"RNE"|"Passaporte"|"Conselho"|"outro"|"nenhum", "legivel": true|false, "lados": "frente"|"verso"|"frente e verso"|"indefinido", "nome_confere": true|false|null, "motivo": "frase curta em português, para o palestrante, dizendo o que está errado ou 'ok'"}.
+nome_confere: compare só se o nome no documento parece o mesmo nome informado; null se não der para ler.`;
+async function docFile(env, path) {
+  if (!path || !/^[0-9a-f-]{36}\/[\w.-]+$/i.test(path)) return null;
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const r = await fetch(`${base}/storage/v1/object/documentos/${path}`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  if (!r.ok) return null;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (!bytes.length || bytes.length > 4.5 * 1024 * 1024) return null;
+  const pdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+  const img = imageKind(bytes);
+  if (!pdf && !img) return null;
+  let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  const data = btoa(bin);
+  return pdf ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } } : { type: "image", source: { type: "base64", media_type: img, data } };
+}
+async function docCheckPost({ request, env, ctx }) {
+  if (!configured(env) || !env.ANTHROPIC_API_KEY) return json(503, { error: "Recurso indisponível no momento." });
+  if (!originAllowed(request, env)) return json(403, { error: "Origem não permitida." });
+  const me = await currentUser(request, env);
+  if (!me) return json(401, { error: "Entre na sua conta." });
+  const qid = new URL(request.url).searchParams.get("id") || "";
+  const admin = me.profile.role === "admin" && UUID.test(qid);
+  if (!admin && me.profile.role !== "speaker") return json(403, { error: "Somente palestrantes." });
+  const id = admin ? qid : me.id;
+  if (!admin && !(await aiQuota(env, "doc:" + id, 12))) return json(429, { error: "Muitas verificações hoje. Tente amanhã." });
+  const d = await one(env, `/rest/v1/speaker_documents?speaker_id=eq.${id}&select=doc_type,front_path,back_path`);
+  if (!d || !d.front_path) return json(200, { ok: false, motivo: "Envie a foto do documento antes." });
+  const sp = await one(env, `/rest/v1/speakers?id=eq.${id}&select=public_name`);
+  const prof = await one(env, `/rest/v1/profiles?id=eq.${id}&select=name`);
+  const files = (await Promise.all([docFile(env, d.front_path), docFile(env, d.back_path)])).filter(Boolean);
+  if (!files.length) return json(200, { ok: false, motivo: "Não consegui abrir o arquivo. Envie uma foto JPG ou PNG, ou um PDF de até 4 MB." });
+  const user = [...files, { type: "text", text: `Tipo informado: ${d.doc_type || "-"}\nNome informado: ${(prof && prof.name) || (sp && sp.public_name) || "-"}\nArquivos: ${files.length === 2 ? "frente e verso" : "um arquivo"}` }];
+  const r = await claude(env, DOC_CHECK, user, 300);
+  aiLog(env, ctx, admin ? "admin:" + me.id : "doc:" + id, "doc-check " + id.slice(0, 8), r && r.usage);
+  if (!r) return json(200, { ok: null, motivo: "Não foi possível verificar agora." });
+  const o = r.o;
+  const ok = o.documento === true && o.legivel === true;
+  return json(200, { ok, tipo: line(o.tipo, 20), lados: line(o.lados, 20), nome_confere: o.nome_confere === true ? true : o.nome_confere === false ? false : null,
+    motivo: ok ? "ok" : line(o.motivo, 240) || "O arquivo não parece um documento de identidade legível." });
+}
+
 const routes = {
   "/api/mp/config": { GET: mpConfigGet },
   "/api/mp/pagar": { POST: pagarPost },
@@ -1722,6 +1769,7 @@ const routes = {
   "/api/ia/perfil": { POST: iaPerfilPost },
   "/api/ia/revisao": { POST: iaRevisaoPost },
   "/api/admin/foto": { POST: adminFotoPost },
+  "/api/doc-check": { POST: docCheckPost },
 };
 
 // www e http viram o endereço oficial (https://speakerconnect.com.br), para o Google não dividir as páginas em três.

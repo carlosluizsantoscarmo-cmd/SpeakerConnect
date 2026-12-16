@@ -366,6 +366,13 @@
   // ---------- início ----------
   // Vídeo aceito no perfil: o mesmo formato que o site consegue mostrar (YouTube ou Vimeo).
   // Documento completo: frente e verso. Só a frente basta para PDF (CNH digital) ou passaporte (uma página).
+  // a IA confere se o arquivo é um documento de identidade legível; se a verificação falhar, não trava o envio
+  function docCheck() {
+    return sb.auth.getSession().then(function (r) {
+      var t = r.data && r.data.session && r.data.session.access_token;
+      return fetch("/api/doc-check", { method: "POST", headers: { Authorization: "Bearer " + t } });
+    }).then(function (res) { return res.ok ? res.json() : { ok: null }; }).catch(function () { return { ok: null }; });
+  }
   function docSingle(d) { return !!d && (/\.pdf$/i.test(d.front_path || "") || d.doc_type === "Passaporte" || d.doc_type === "CNH"); }
   function docOk(d) { return !!(d && d.front_path && (d.back_path || docSingle(d))); }
   function videoOk(u) { return !u || /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}|vimeo\.com\/\d+/.test(u); }
@@ -1197,6 +1204,9 @@
         if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
+        busy(btn, true, sendReview ? "Conferindo documento…" : "Salvando…");
+        (sendReview ? docCheck() : Promise.resolve({ ok: true })).then(function (dc) {
+        if (dc && dc.ok === false) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>Confira o documento:</b> ' + e(dc.motivo || "o arquivo não parece um documento de identidade legível.") + " Envie uma foto nítida do RG, CNH, RNE ou passaporte no quadro Documento e tente de novo.</div>"; return; }
         busy(btn, true, "Salvando…");
         (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {
         if (pr.error) { busy(btn, false); $("msg").innerHTML = '<div class="err">' + e(friendly(pr.error)) + "</div>"; return; }
@@ -1207,6 +1217,7 @@
           var draft = !sendReview && (me.status === "draft" || me.status === "rejected");
           toast(sendReview ? "Perfil enviado para análise." : draft ? "Rascunho salvo. Para publicar, clique em \u201cSalvar e enviar para análise\u201d." : "Perfil salvo.");
           if (sendReview) go("#/"); else screenProfile();
+        });
         });
         });
       }

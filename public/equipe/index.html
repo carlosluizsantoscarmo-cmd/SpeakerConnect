@@ -125,7 +125,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   function brl(c) { return "R$ " + ((c || 0) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function d(iso) { return iso ? new Date(iso).toLocaleDateString("pt-BR") : "—"; }
   function $(id) { return document.getElementById(id); }
-  function toast(m) { var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 3000); }
+  function toast(m, ms) { var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, ms || 3000); }
   function initials(n) { var p = String(n || "?").trim().split(/\s+/); return ((p[0] || "?").charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : "")).toUpperCase(); }
   // datas no fuso de Brasília (AAAA-MM-DD)
   function today() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
@@ -309,6 +309,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         (s.status !== "approved" && s.status !== "draft" ? '<button class="ok" data-a="approve" data-id="' + s.id + '">Aprovar</button>' : "") +
         (s.status === "pending" ? '<button class="bad" data-a="reject" data-id="' + s.id + '">Pedir ajustes</button>' : "") +
         (s.status !== "draft" ? '<button class="ghost" data-a="aireview" data-id="' + s.id + '">Revisar com IA</button>' : "") +
+        (s.status !== "draft" ? '<button class="ghost" data-a="doccheck" data-id="' + s.id + '">Conferir documento (IA)</button>' : "") +
         '<button class="ghost" data-a="photo" data-id="' + s.id + '">' + (s.photo_url ? "Trocar foto" : "Subir foto") + "</button>" +
         (s.status === "approved" ? '<a class="btn ghost" style="padding:6px 12px;font-size:13px;color:var(--ink)" href="/palestrante.html?id=' + s.id + '" target="_blank">Ver página</a><button class="bad" data-a="suspend" data-id="' + s.id + '">Suspender</button>' : "") +
         (s.status === "approved" && !verified(s) ? '<button class="ghost" data-a="seal" data-id="' + s.id + '">Dar selo</button>' : "") +
@@ -362,6 +363,19 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
           .then(function (t) { if (t !== null) up({ status: "approved", review_note: null }, s.public_name + " aprovado."); });
       }
       return up({ status: "approved", review_note: null }, s.public_name + " aprovado. Ele recebe um e-mail.");
+    }
+    if (a === "doccheck") {
+      btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Conferindo…";
+      sb.auth.getSession().then(function (r) {
+        var t = r.data && r.data.session && r.data.session.access_token;
+        return fetch("/api/doc-check?id=" + encodeURIComponent(id), { method: "POST", headers: { Authorization: "Bearer " + t } });
+      }).then(function (res) { return res.json().catch(function () { return {}; }); }).then(function (d) {
+        btn.disabled = false; btn.textContent = t0;
+        if (d.ok === true) toast("Documento OK: " + (d.tipo || "identidade") + (d.lados ? ", " + d.lados : "") + (d.nome_confere === false ? ". Atenção: o nome não parece o mesmo do cadastro." : "."));
+        else if (d.ok === false) toast("Documento com problema: " + (d.motivo || "não parece um documento de identidade."), 9000);
+        else toast(d.error || d.motivo || "Não foi possível verificar agora.");
+      }).catch(function () { btn.disabled = false; btn.textContent = t0; toast("Não foi possível verificar agora."); });
+      return;
     }
     if (a === "photo") { pickImage(id, "foto", btn, "Foto de " + s.public_name + " atualizada."); return; }
     if (a === "aireview") {
