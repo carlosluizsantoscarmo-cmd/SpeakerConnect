@@ -245,6 +245,15 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       data.expenses = (!r[12].error && r[12].data) || [];
       data.recurring = (!r[13].error && r[13].data) || [];
       data.gastosOff = !!(r[12].error || r[13].error);
+      // contas fixas com valor definido: lança sozinho no dia do vencimento (ex.: Assinatura Claude, dia 02)
+      var autoRows = data.gastosOff ? [] : dueBills().filter(function (b) { return !b.paid && b.r.amount_cents != null && b.due <= today(); }).map(function (b) {
+        return { spent_on: b.due, category: b.r.category, description: b.r.description + " – " + new Date(b.due + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }), amount_cents: b.r.amount_cents, method: b.r.method, recurring_id: b.r.id, notes: "Lançado automaticamente" };
+      });
+      data.expenses = autoRows.concat(data.expenses);
+      var notAuto = function (x) { return autoRows.indexOf(x) < 0; };
+      var autoP = autoRows.length ? sb.from("expenses").insert(autoRows).select().then(function (x) {
+        data.expenses = (x.error ? [] : x.data || []).concat(data.expenses.filter(notAuto));
+      }) : null;
       var gd = dueBills().filter(function (b) { return !b.paid && b.late; }).length + data.expenses.filter(function (x) { return x.amount_cents == null; }).length;
       $("n-gas").hidden = !gd; $("n-gas").textContent = gd;
       var nl = data.leads.filter(function (l) { return l.status === "new"; }).length;
@@ -263,6 +272,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       $("n-al").hidden = !al; $("n-al").textContent = al;
       var lg = data.companies.filter(function (c) { return c.logo_status === "pending"; }).length;
       $("n-lg").hidden = !lg; $("n-lg").textContent = lg;
+      return autoP;
     });
   }
   function refresh() { return loadAll().then(render).catch(function (err) { main.innerHTML = '<div class="err">Erro ao carregar: ' + e(err.message) + "</div>"; }); }
@@ -838,7 +848,8 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       '<div class="stat"><b>' + brl(monthly) + "</b><span>Contas fixas por mês</span></div>" +
       (noVal.length ? '<div class="stat s-warn"><b>' + noVal.length + "</b><span>Sem valor preenchido</span></div>" : "") + "</div>";
     // contas fixas do mês
-    html += '<h2 class="mo">Contas fixas de ' + new Date(t + "T12:00:00").toLocaleDateString("pt-BR", { month: "long" }) + "</h2>";
+    html += '<h2 class="mo">Contas fixas de ' + new Date(t + "T12:00:00").toLocaleDateString("pt-BR", { month: "long" }) + "</h2>" +
+      '<p class="sub" style="color:var(--mut);margin:-4px 0 8px">Contas com valor preenchido são lançadas sozinhas no dia do vencimento. Sem valor, use “Lançar pagamento”.</p>';
     if (!bills.length) html += '<div class="empty">Nenhuma conta fixa cadastrada.</div>';
     else html += '<div class="scroll"><table><thead><tr><th>Conta</th><th>Vence</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>' + bills.map(function (b) {
       var st = b.paid ? '<span class="pill ok">Lançada em ' + ymd(b.paid.spent_on) + "</span>" : b.late ? '<span class="pill err">Vencida</span>' : b.soon ? '<span class="pill warn">Vence em breve</span>' : '<span class="pill">A vencer</span>';
