@@ -211,7 +211,7 @@
         ? '<label>Você é <span class="opt">(escolha uma opção)</span></label><div class="tabs" style="margin:0"><button type="button" id="r-speaker" class="' + (tipo === "speaker" ? "on" : "") + '">Sou palestrante</button><button type="button" id="r-company" class="' + (tipo === "company" ? "on" : "") + '">Sou empresa</button></div>' +
           '<label for="nm">Seu nome</label><input id="nm" autocomplete="name" maxlength="100" required>' +
           '<div id="cwrap"' + (tipo !== "company" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120">' +
-            '<label for="cj">CNPJ</label><input id="cj" inputmode="numeric" maxlength="18">' +
+            '<label for="cj">CNPJ <span class="muted small">(opcional agora, pedimos na hora de contratar)</span></label><input id="cj" inputmode="numeric" maxlength="18">' +
             '<div class="row"><div style="flex:2"><label for="ci">Cidade</label><input id="ci" maxlength="60" autocomplete="address-level2"></div><div><label for="uf">UF</label>' + ufSelect("uf", "") + '</div></div></div>' +
           '<label for="ph">WhatsApp <span class="opt">(com DDD)</span></label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20">'
         : "") +
@@ -280,13 +280,13 @@
       if (nm.length < 2) { busy(btn, false); return fail("Informe seu nome."); }
       if (tipo === "company" && cn.length < 2) { busy(btn, false); return fail("Informe o nome da empresa."); }
       var cjs = tipo === "company" ? val("cj").replace(/\D/g, "") : "";
-      if (tipo === "company" && cjs.length !== 14) { busy(btn, false); return fail("Informe o CNPJ da empresa (14 números)."); }
-      if (tipo === "company" && (val("ci").length < 2 || !val("uf"))) { busy(btn, false); return fail("Informe a cidade e a UF da empresa."); }
+      if (tipo === "company" && cjs && cjs.length !== 14) { busy(btn, false); return fail("Confira o CNPJ: são 14 números. Se preferir, deixe em branco e informe na hora de contratar."); }
       if (tipo === "speaker" && !ph) { busy(btn, false); return fail("Informe seu WhatsApp com DDD. A equipe usa para falar com você sobre o perfil e os pedidos."); }
+      if (tipo === "company" && !ph) { busy(btn, false); return fail("Informe seu WhatsApp com DDD. É por ele que avisamos quando a proposta chegar."); }
       if (ph && (ph.length < 10 || ph.length > 13)) { busy(btn, false); return fail("Confira o WhatsApp. Use o DDD."); }
       if (!$("tc").checked) { busy(btn, false); return fail("Marque o aceite dos termos para continuar."); }
       var data = { role: tipo, name: nm, phone: ph || null, terms_version: TERMS };
-      if (tipo === "company") { data.company_name = cn; data.cnpj = cjs; data.city = val("ci"); data.uf = val("uf"); }
+      if (tipo === "company") { data.company_name = cn; data.cnpj = cjs || null; data.city = val("ci") || null; data.uf = val("uf") || null; }
       sb.auth.signUp({ email: em, password: pw, options: { data: data, emailRedirectTo: location.origin + "/app/", captchaToken: SCCaptcha.token() } }).then(function (r) {
         busy(btn, false);
         SCCaptcha.reset();
@@ -608,7 +608,7 @@
       var qs = res[0];
       var open = qs.filter(function (q) { return ["requested", "proposed", "accepted"].indexOf(q.status) > -1; });
       var html = termsUpdateCard();
-      if (profile.role === "company" && companyMissing().length) html += '<div class="card" style="border:2px solid var(--spot)"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Falta: <b>' + e(companyMissing().join(", ")) + '</b>. Sem isso não é possível pedir orçamento.</p><a class="btn full" href="#/conta">Completar cadastro</a></div>';
+      if (profile.role === "company" && companyMissing().length) html += '<div class="card" style="border:2px solid var(--spot)"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Falta: <b>' + e(companyMissing().join(", ")) + '</b>. Você pode pedir orçamentos agora; esses dados só são exigidos na hora de fechar e pagar.</p><a class="btn full ghost" href="#/conta">Completar cadastro</a></div>';
       if (profile.role === "speaker") {
         html += speakerStatusCard();
         if (me && me.status !== "draft" && me.status !== "rejected") html += mpCard();
@@ -686,11 +686,6 @@
       return;
     }
     if (!/^[0-9a-f-]{36}$/.test(pid)) { go("#/"); return; }
-    var falta = companyMissing();
-    if (falta.length) {
-      shell('<div class="card"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Antes de pedir orçamento, falta informar: <b>' + e(falta.join(", ")) + '</b>. Leva um minuto e o palestrante recebe a proposta com os dados certos.</p><a class="btn full" href="#/conta?volta=' + encodeURIComponent(pid) + '">Completar cadastro</a></div>', "pedidos", head);
-      return;
-    }
     shell('<p class="boot">Carregando…</p>', "pedidos", head);
     sb.from("speakers").select("id,public_name,headline,photo_url,formats,fee_from_cents").eq("id", pid).eq("status", "approved").maybeSingle().then(function (r) {
       var s = r.data;
@@ -849,10 +844,13 @@
         };
       }
       if ($("acc")) $("acc").onclick = function () {
+        var fl = companyMissing();
+        if (fl.length) { window.alert("Para aceitar a proposta e pagar, complete o cadastro da empresa: falta " + fl.join(", ") + ". Esses dados vão na nota fiscal e na proposta do palestrante."); go("#/conta?pedido=" + encodeURIComponent(Q.id)); return; }
         var pa = chargePlan(Object.assign({}, Q, { status: "accepted" }));
         if (!window.confirm("Aceitar a proposta de " + brl(Q.amount_cents) + "? " + (pa && pa.stage === "deposit" ? "Em seguida você paga o sinal de " + brl(pa.cents) + " (" + depPct() + "%) para confirmar a data, e o saldo até " + ymdBr(pa.due) + "." : "Em seguida você poderá pagar."))) return;
         update({ status: "accepted" }, "Proposta aceita.");
       };
+      if ($("paybox") && profile.role === "company" && companyMissing().length) $("paybox").outerHTML = '<div class="card" style="border:2px solid var(--spot);margin-top:10px"><p class="small" style="margin:0 0 10px">Para pagar, complete o cadastro da empresa. Falta: <b>' + e(companyMissing().join(", ")) + '</b>.</p><a class="btn full" href="#/conta?pedido=' + e(Q.id) + '">Completar cadastro</a></div>';
       if ($("paybox")) { var PP = chargePlan(Q); payPanel($("paybox"), { kind: "quote", quoteId: Q.id, amount: PP ? PP.cents : Q.amount_cents, onPaid: function () { load().then(render); } }); }
       if ($("done")) $("done").onclick = function () { update({ status: "done" }, "Que bom! Obrigado por usar o SpeakerConnect."); };
       if ($("cancel")) $("cancel").onclick = function () { if (window.confirm("Cancelar este pedido?")) update({ status: "cancelled" }, "Pedido cancelado."); };
@@ -914,7 +912,7 @@
   }
   function logoCard() {
     var c = me || {}, st = LOGO_ST[c.logo_status];
-    return '<div class="card" id="logocard"><h3>Empresas Parceiras</h3><p class="muted small" style="margin:4px 0 12px">A logo é obrigatória para pedir orçamento: ela aparece para o palestrante na proposta. Mostrar no site, na seção Empresas Parceiras, é opcional e você pode retirar quando quiser.</p>' +
+    return '<div class="card" id="logocard"><h3>Empresas Parceiras</h3><p class="muted small" style="margin:4px 0 12px">A logo é obrigatória para fechar a contratação: ela aparece para o palestrante na proposta. Mostrar no site, na seção Empresas Parceiras, é opcional e você pode retirar quando quiser.</p>' +
       '<div class="logobox">' + (c.logo_url ? '<img src="' + e(c.logo_url) + '" alt="Logo da empresa">' : '<span class="muted small">Sem logo</span>') + "</div>" +
       (st && c.logo_consent ? '<p style="margin:10px 0 0"><span class="pill ' + st[1] + '">' + st[0] + "</span></p>" : "") +
       '<label for="lg" class="btn slim ghost" style="margin:12px 0 0;cursor:pointer">' + (c.logo_url ? "Trocar logo" : "Enviar logo") + '</label><input type="file" id="lg" accept="image/png,image/jpeg,image/webp" hidden>' +
@@ -925,7 +923,7 @@
   function bindLogo() {
     var box = $("logocard");
     if (!box) return;
-    function redraw() { return loadMe().then(function () { box.outerHTML = logoCard(); bindLogo(); var vp = hashParts().q.get("volta"); if (vp && /^[0-9a-f-]{36}$/.test(vp) && !companyMissing().length) go("#/novo-pedido?p=" + vp); }); }
+    function redraw() { return loadMe().then(function () { box.outerHTML = logoCard(); bindLogo(); var hq = hashParts().q, vp = hq.get("volta"), vq = hq.get("pedido"); if (!companyMissing().length) { if (vq && /^[0-9a-f-]{36}$/.test(vq)) go("#/pedido?id=" + vq); else if (vp && /^[0-9a-f-]{36}$/.test(vp)) go("#/novo-pedido?p=" + vp); } }); }
     function save(patch, ok) {
       return sb.from("companies").update(patch).eq("id", user.id).then(function (r) {
         if (r.error) throw r.error;
@@ -1312,7 +1310,7 @@
     var head = topbar("Conta");
     var co = profile.role === "company", c = me || {};
     var miss = co ? companyMissing() : [];
-    var html = (miss.length ? '<div class="err" style="margin:0 0 12px"><b>Para pedir orçamento, falta:</b> ' + e(miss.join(", ")) + (miss.indexOf("logo") > -1 ? ". A logo é enviada no quadro abaixo do formulário." : ".") + "</div>" : "") +
+    var html = (miss.length ? '<div class="err" style="margin:0 0 12px"><b>Para fechar uma contratação, falta:</b> ' + e(miss.join(", ")) + (miss.indexOf("logo") > -1 ? ". A logo é enviada no quadro abaixo do formulário." : ".") + "</div>" : "") +
       '<form class="card" id="f" novalidate><h3>Seus dados</h3>' +
       '<label for="nm">Seu nome</label><input id="nm" maxlength="100" value="' + e(profile.name) + '">' +
       '<label for="ph">WhatsApp</label><input id="ph" type="tel" inputmode="tel" maxlength="20" value="' + e(profile.phone || "") + '"><p class="hint">Só é mostrado para a outra parte depois do pagamento.</p>' +
@@ -1345,9 +1343,7 @@
       if (!ph && profile.role === "speaker") return fail("Informe seu WhatsApp com DDD.");
       if (ph && (ph.length < 10 || ph.length > 13)) return fail("Confira o WhatsApp. Use o DDD.");
       if (co && val("cn").length < 2) return fail("Informe o nome da empresa.");
-      if (co && !cj) return fail("Informe o CNPJ da empresa.");
       if (cj && cj.length !== 14) return fail("O CNPJ tem 14 números.");
-      if (co && (val("ci").length < 2 || !val("uf"))) return fail("Informe a cidade e a UF da empresa.");
       busy(btn, true, "Salvando…");
       var jobs = [sb.from("profiles").update({ name: val("nm"), phone: ph || null }).eq("id", user.id)];
       if (co) jobs.push(sb.from("companies").update({ company_name: val("cn"), cnpj: cj || null, city: val("ci") || null, uf: val("uf") || null, website: val("ws") || null }).eq("id", user.id));
@@ -1355,7 +1351,7 @@
         busy(btn, false);
         var err = rs.filter(function (r) { return r.error; })[0];
         if (err) { logBlocked(err.error, "empresa", val("cn")); return fail(friendly(err.error)); }
-        loadMe().then(function () { toast("Dados salvos."); var vp = hashParts().q.get("volta"); if (co && vp && /^[0-9a-f-]{36}$/.test(vp) && !companyMissing().length) go("#/novo-pedido?p=" + vp); });
+        loadMe().then(function () { toast("Dados salvos."); var hq = hashParts().q, vp = hq.get("volta"), vq = hq.get("pedido"); if (co && !companyMissing().length) { if (vq && /^[0-9a-f-]{36}$/.test(vq)) go("#/pedido?id=" + vq); else if (vp && /^[0-9a-f-]{36}$/.test(vp)) go("#/novo-pedido?p=" + vp); } });
       });
     };
     $("out").onclick = function () { sb.auth.signOut(); };
