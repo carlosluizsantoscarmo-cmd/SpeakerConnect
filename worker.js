@@ -1163,9 +1163,12 @@ async function themePages(request, env) {
     if (kind === "tema") desc = clip(THEME_INTRO[theme] || "Palestrantes sobre " + theme + ". Peça orçamento sem custo.", 158);
   }
   const canon = base + url.pathname.replace(/\/$/, "");
+  // tema ainda sem palestrante aprovado: a página fica no ar (com o formulário), mas fora do Google até ter conteúdo
+  const empty = kind === "tema" && !rows.some((r) => (r.categories || []).includes(theme));
   const html = (await res.text())
     .replace("{{TITLE}}", escHtml(title)).replace("{{DESC}}", escHtml(desc)).replace("{{CANON}}", canon)
-    .replace('<main class="about tema" id="tema"></main>', () => '<main class="about tema" id="tema">' + (kind === "ocasiao" ? occasionHtml(theme, rows) : themeHtml(kind, cats, rows, theme)) + "</main>");
+    .replace('<main class="about tema" id="tema"></main>', () => '<main class="about tema" id="tema">' + (kind === "ocasiao" ? occasionHtml(theme, rows) : themeHtml(kind, cats, rows, theme)) + "</main>")
+    .replace("</head>", () => (empty ? '<meta name="robots" content="noindex">\n' : "") + "</head>");
   const headers = new Headers(res.headers);
   headers.delete("content-length"); headers.delete("etag");
   headers.set("Cache-Control", "public, max-age=600");
@@ -1243,14 +1246,14 @@ async function sitemap(request, env) {
   let cats = [];
   try {
     if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY) {
-      rows = await publicSpeakers(env, "select=id,public_name,updated_at&status=eq.approved&order=updated_at.desc&limit=5000");
+      rows = await publicSpeakers(env, "select=id,public_name,updated_at,categories&status=eq.approved&order=updated_at.desc&limit=5000");
       cats = (await publicSpeakers(env, "select=name&active=eq.true&order=sort", "categories")).map((c) => c.name).filter(Boolean);
     }
   }
   catch (e) { console.error("sitemap: falhou:", e && e.message); return env.ASSETS.fetch(request); }
   const urls = STATIC_PAGES.map((p) => `  <url><loc>${base}${p}</loc></url>`)
     .concat(Object.keys(OCCASIONS).map((k) => `  <url><loc>${base}/palestras/${k}</loc></url>`))
-    .concat(cats.map((c) => `  <url><loc>${base}/palestras/${slugify(c)}</loc></url>`))
+    .concat(cats.filter((c) => rows.some((r) => (r.categories || []).includes(c))).map((c) => `  <url><loc>${base}/palestras/${slugify(c)}</loc></url>`))
     .concat(rows.filter((r) => UUID.test(r.id || "")).map((r) => `  <url><loc>${base}${spPath(r)}</loc>${r.updated_at ? `<lastmod>${String(r.updated_at).slice(0, 10)}</lastmod>` : ""}</url>`));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });

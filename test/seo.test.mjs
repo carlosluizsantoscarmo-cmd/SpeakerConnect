@@ -101,7 +101,7 @@ test("endereço antigo .html redireciona mantendo o id", async () => {
 });
 
 test("sitemap inclui páginas fixas e perfis aprovados", async () => {
-  const { env: e, calls } = env([{ id: ID, public_name: "Ana Ribeiro", name: "Saúde Mental", updated_at: "2026-10-10T12:00:00Z" }, { id: "nao-e-uuid" }]);
+  const { env: e, calls } = env([{ id: ID, public_name: "Ana Ribeiro", name: "Saúde Mental", categories: ["Saúde Mental"], updated_at: "2026-10-10T12:00:00Z" }, { id: "nao-e-uuid", name: "Direito" }]);
   const r = await get("/sitemap.xml", e);
   const x = await r.text();
   assert.match(r.headers.get("content-type"), /xml/);
@@ -111,6 +111,7 @@ test("sitemap inclui páginas fixas e perfis aprovados", async () => {
   assert.match(x, /<loc>https:\/\/speakerconnect\.com\.br\/campanhas<\/loc>/);
   assert.doesNotMatch(x, /nao-e-uuid/);
   assert.match(calls[0].u, /status=eq\.approved/);
+  assert.doesNotMatch(x, /palestras\/direito/); // tema sem palestrante aprovado fica fora
 });
 
 test("sitemap cai no arquivo fixo se o banco falhar", async () => {
