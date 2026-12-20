@@ -451,6 +451,8 @@
       // tema vindo do link "Pedir indicação" do menu de temas (?indicar=Tema)
       var pre = new URLSearchParams(location.search).get("indicar");
       if (pre && [].some.call(F.theme.options, function (o) { return o.text === pre; })) F.theme.value = pre;
+      // vindo do selo/benefício CINDES (?parceiro=cindes): já marca o associado
+      if (F.partner && new URLSearchParams(location.search).get("parceiro") === "cindes") F.partner.value = "cindes";
       bindLead(f, { kind: "indicacao", msg: "#lf-msg", go: "#lf-go", need: ["name", "company", "phone", "email", "theme", "place"],
         doneTitle: "Pedido recebido! 🎤", doneText: "Nossa equipe vai responder em até 1 dia útil com sugestões de palestrantes para o seu evento.",
         waText: "Olá! Acabei de pedir uma indicação de palestrante pelo site." });

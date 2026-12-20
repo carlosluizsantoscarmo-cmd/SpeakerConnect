@@ -948,6 +948,7 @@ export function leadBox(theme, title) {
     `<label>Tema da palestra<select name="theme" id="lf-theme" required><option value="">Escolha um tema</option><option selected>${t}</option><option>Ainda não sei, quero sugestões</option></select></label>` +
     `<div class="lf-row"><label>Data do evento <span class="opt">(se já souber)</span><input name="event_date" type="date"></label><label>Formato<select name="format"><option value="presencial">Presencial</option><option value="online">Online</option><option value="indefinido">Ainda não sei</option></select></label></div>` +
     `<div class="lf-row"><label>Cidade do evento<input name="place" maxlength="120" required placeholder="Ex.: Serra/ES"></label><label>Público <span class="opt">(nº de pessoas)</span><input name="audience" type="number" min="1" max="100000" inputmode="numeric"></label></div>` +
+    `<label>Sua empresa é associada ao CINDES? <span class="opt">(desconto exclusivo)</span><select name="partner"><option value="">Não</option><option value="cindes">Sim, sou associado CINDES</option></select></label>` +
     `<label>Conte mais sobre o evento <span class="opt">(opcional)</span><textarea name="message" rows="3" maxlength="2000" placeholder="Objetivo, perfil do público, duração..."></textarea></label>` +
     `<label class="hp" aria-hidden="true">Site<input name="website" tabindex="-1" autocomplete="off"></label>` +
     `<p class="lf-msg" id="lf-msg" role="status" aria-live="polite"></p><button class="btn spot" type="submit" id="lf-go">Quero indicações grátis</button>` +
