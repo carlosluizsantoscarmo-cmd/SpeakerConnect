@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Instrument+Sans:wght@400..700&family=Poppins:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--stage:#1B1A4B;--brand:#4F46E5;--brand-ink:#3730A3;--spot:#F5B841;--paper:#F6F6FB;--ink:#16152F;--mut:#5B5E7A;--line:#E2E2EE;
   --ok:#0E7A55;--ok-bg:#DDF3EA;--warn:#8A4B06;--warn-bg:#FDEBCF;--err:#A3221B;--err-bg:#FBDDDA;--soft:#ECEBFD;
@@ -102,6 +102,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     <button data-t="empresas">Empresas<span class="n" id="n-lg" hidden></span></button>
     <button data-t="certificados">Certificados</button>
     <button data-t="temas">Temas</button>
+    <button data-t="boasvindas">Boas-vindas</button>
     <button data-t="gastos">Gastos<span class="n" id="n-gas" hidden></span></button>
     <button data-t="alertas">Alertas<span class="n" id="n-al" hidden></span></button>
   </nav>
@@ -979,9 +980,227 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     });
   }
 
+  // ---------- boas-vindas: gera o carrossel do Instagram (capa + "Conheça") a partir dos perfis aprovados ----------
+  var BV = { sel: null };
+  function screenWelcome() {
+    var main = $("main");
+    var ap = (data.speakers || []).filter(function (s) { return s.status === "approved"; })
+      .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+    if (!BV.sel) {
+      var lim = Date.now() - 7 * 864e5;
+      BV.sel = {};
+      ap.filter(function (s) { return new Date(s.created_at).getTime() >= lim; }).slice(0, 5).forEach(function (s) { BV.sel[s.id] = true; });
+    }
+    var html = '<h2>Boas-vindas da semana</h2><p class="sub" style="color:var(--mut);margin:-4px 0 12px">Marque quem entra no post (até 5, por causa do limite de collab do Instagram). Já vêm marcados os aprovados dos últimos 7 dias. As imagens saem no padrão do perfil: capa com todos e uma página “Conheça” para cada um.</p>' +
+      '<div class="acts" style="margin-bottom:10px"><button id="bv-go">Gerar imagens</button><span id="bv-n" style="color:var(--mut);align-self:center"></span></div>' +
+      '<div id="bv-out"></div><div class="tw"><table><thead><tr><th></th><th>Palestrante</th><th>Cidade</th><th>Instagram</th><th>Entrou em</th></tr></thead><tbody>' +
+      ap.slice(0, 60).map(function (s) {
+        return '<tr><td><input type="checkbox" data-bv="' + e(s.id) + '"' + (BV.sel[s.id] ? " checked" : "") + '></td><td>' +
+          (s.photo_url ? '<img src="' + e(s.photo_url) + '" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : '<span class="pill" style="margin-right:8px">sem foto</span>') +
+          e(s.public_name) + "</td><td>" + e([s.city, s.uf].filter(Boolean).join("/")) + "</td><td>" + e(bvHandle(s.instagram) || "—") + "</td><td>" + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    main.innerHTML = html;
+    var count = function () { var n = Object.keys(BV.sel).filter(function (k) { return BV.sel[k]; }).length; $("bv-n").textContent = n + (n === 1 ? " selecionado" : " selecionados") + (n > 5 ? " · acima de 5, nem todos cabem na collab" : ""); };
+    main.querySelectorAll("[data-bv]").forEach(function (c) { c.onchange = function () { BV.sel[c.getAttribute("data-bv")] = c.checked; count(); }; });
+    count();
+    $("bv-go").onclick = function () {
+      var list = ap.filter(function (s) { return BV.sel[s.id]; });
+      if (!list.length) return toast("Marque pelo menos um palestrante.");
+      if (list.length > 6) return toast("No máximo 6 por post. Faça dois posts.");
+      var b = this; b.disabled = true; b.textContent = "Gerando…";
+      bvBuild(list).then(function (imgs) { b.disabled = false; b.textContent = "Gerar imagens"; bvShow(list, imgs); },
+        function (err) { b.disabled = false; b.textContent = "Gerar imagens"; toast("Não consegui gerar: " + (err && err.message || err), 8000); });
+    };
+  }
+  function bvHandle(v) {
+    v = String(v || "").trim(); if (!v) return "";
+    var m = v.match(/instagram\.com\/([A-Za-z0-9._]+)/i); if (m) v = m[1];
+    v = v.replace(/^@/, "").replace(/[/?#].*$/, "");
+    return /^[A-Za-z0-9._]{2,30}$/.test(v) ? "@" + v : "";
+  }
+  function bvTalks(s) {
+    var raw = String(s.topics || "").split(/\n|•|;|\s(?=\d\)\s)|\s(?=\d\.\s)/);
+    var out = [];
+    raw.forEach(function (t) {
+      t = t.replace(/^\s*(\d+[).]|[-–•*])\s*/, "").replace(/\s+/g, " ").trim();
+      if (!t || /:$/.test(t) || /^(temas?|palestras?|formatos?)\b.*:/i.test(t)) return;
+      var cut = t.split(/\s[—–|-]\s|:\s/)[0];
+      if (cut.length >= 12) t = cut;
+      if (t.length > 72) t = t.slice(0, 70).replace(/\s+\S*$/, "") + "…";
+      if (out.indexOf(t) < 0) out.push(t);
+    });
+    return out.slice(0, 4);
+  }
+  function bvBio(s) {
+    var t = String(s.bio || s.headline || "").replace(/\s+/g, " ").trim();
+    if (t.length <= 190) return t;
+    var c = t.slice(0, 190), k = Math.max(c.lastIndexOf(". "), c.lastIndexOf("! "));
+    return k > 80 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, "") + "…";
+  }
+  function bvLoad(url) {
+    if (!url) return Promise.resolve(null);
+    return fetch(url, { mode: "cors" }).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (b) { return createImageBitmap(b); }).catch(function () { return null; });
+  }
+  function bvBuild(list) {
+    var F = "Poppins, Arial, sans-serif";
+    var fonts = ["500 27px Poppins", "700 44px Poppins", "800 72px Poppins", "400 30px Poppins"].map(function (f) { return document.fonts.load(f).catch(function () {}); });
+    return Promise.all(fonts.concat([Promise.all(list.map(function (s) { return bvLoad(s.photo_url); }))])).then(function (r) {
+      var photos = r[r.length - 1], imgs = [];
+      var mk = function () { var c = document.createElement("canvas"); c.width = 1080; c.height = 1350; var x = c.getContext("2d"); bvFrame(x, F); return { c: c, x: x }; };
+      // capa
+      var cv = mk(); bvCover(cv.x, F, list, photos); imgs.push(cv.c);
+      list.forEach(function (s, i) { var p = mk(); bvPage(p.x, F, s, photos[i]); imgs.push(p.c); });
+      return imgs;
+    });
+  }
+  function bvRR(x, X, Y, W, H, R) { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); }
+  function bvImg(x, img, X, Y, W, H, R, name) {
+    x.save(); bvRR(x, X, Y, W, H, R); x.clip();
+    if (img) {
+      var s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+      x.drawImage(img, X + (W - w) / 2, Y + (H - h) * 0.2, w, h);
+    } else {
+      x.fillStyle = "#2D2A6E"; x.fillRect(X, Y, W, H);
+      x.fillStyle = "#F5B841"; x.font = "800 " + Math.round(Math.min(W, H) / 3) + "px Poppins, Arial"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(String(name || "?").split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join("").toUpperCase(), X + W / 2, Y + H / 2);
+      x.textAlign = "left"; x.textBaseline = "alphabetic";
+    }
+    x.restore();
+  }
+  function bvWrap(x, text, X, Y, W, LH, max) {
+    var words = String(text || "").split(/\s+/), line = "", lines = [];
+    words.forEach(function (w) { var t = line ? line + " " + w : w; if (x.measureText(t).width > W && line) { lines.push(line); line = w; } else line = t; });
+    if (line) lines.push(line);
+    if (max && lines.length > max) { lines = lines.slice(0, max); var l = lines[max - 1]; while (x.measureText(l + "…").width > W && l.length) l = l.slice(0, -1); lines[max - 1] = l.replace(/\s+\S*$/, "") + "…"; }
+    lines.forEach(function (l, i) { x.fillText(l, X, Y + i * LH); });
+    return Y + lines.length * LH;
+  }
+  function bvPill(x, text, X, Y, font, color, fill, padX, h) {
+    x.font = font; var w = x.measureText(text).width + padX * 2;
+    bvRR(x, X, Y, w, h, h / 2);
+    if (fill) { x.fillStyle = fill; x.fill(); } else { x.strokeStyle = color; x.lineWidth = 2; x.stroke(); }
+    x.fillStyle = fill ? "#1C1A4B" : color; x.textBaseline = "middle"; x.fillText(text, X + padX, Y + h / 2 + 1); x.textBaseline = "alphabetic";
+    return w;
+  }
+  function bvFrame(x, F) {
+    x.fillStyle = "#1C1A4B"; x.fillRect(0, 0, 1080, 1350);
+    x.lineWidth = 3; x.strokeStyle = "#B08A4A";
+    [290, 210].forEach(function (r) { x.beginPath(); x.arc(1120, -40, r, 0, Math.PI * 2); x.stroke(); });
+    x.fillStyle = "#F5B841"; x.beginPath(); x.arc(1120, -40, 130, 0, Math.PI * 2); x.fill();
+    // rodapé
+    var w = bvPill(x, "speakerconnect.com.br", 80, 1199, "700 31px " + F, null, "#F5B841", 34, 81);
+    x.font = "700 29px " + F; x.fillStyle = "#fff"; var tw = x.measureText("SpeakerConnect").width;
+    x.fillText("SpeakerConnect", 1000 - tw, 1250);
+    var cx = 1000 - tw - 14 - 24, cy = 1240;
+    x.fillStyle = "#F5B841"; x.beginPath(); x.arc(cx, cy, 24, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = "#1C1A4B"; x.lineWidth = 2.4; x.lineCap = "round";
+    bvRR(x, cx - 4, cy - 13, 8, 15, 4); x.stroke();
+    x.beginPath(); x.arc(cx, cy - 2, 9, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();
+    x.beginPath(); x.moveTo(cx, cy + 7); x.lineTo(cx, cy + 12); x.stroke();
+    void w;
+  }
+  function bvEyebrow(x, F, t) { x.font = "500 27px " + F; x.fillStyle = "#F5B841"; if ("letterSpacing" in x) x.letterSpacing = "6px"; x.fillText(t.toUpperCase(), 80, 112); if ("letterSpacing" in x) x.letterSpacing = "0px"; }
+  function bvCover(x, F, list, photos) {
+    bvEyebrow(x, F, "Boas-vindas à SpeakerConnect");
+    var n = list.length, cols = n <= 2 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
+    var gap = n <= 2 ? 28 : 18, W = (920 - gap * (cols - 1)) / cols;
+    var H = n === 1 ? 640 : n === 2 ? 600 : rows === 1 ? 460 : n === 4 ? 320 : 300;
+    var nameF = n === 1 ? 64 : n === 2 ? 44 : n === 3 ? 34 : 28, subF = n <= 2 ? 25 : 20, top = 160;
+    var rowH = (1150 - top) / rows;
+    list.forEach(function (s, i) {
+      var c = i % cols, r = Math.floor(i / cols), X = 80 + c * (W + gap), Y = top + r * rowH;
+      bvImg(x, photos[i], X, Y, W, H, 24, s.public_name);
+      var y = Y + H + nameF + 18;
+      x.fillStyle = "#fff"; x.font = "700 " + nameF + "px " + F;
+      y = bvWrap(x, s.public_name, X, y, W, nameF * 1.08, 2);
+      x.fillStyle = "#C9C7EE"; x.font = "400 " + subF + "px " + F;
+      y = bvWrap(x, s.headline || "", X, y + 4, W, subF * 1.35, rows > 1 ? 2 : 3);
+      var loc = [s.city, s.uf].filter(Boolean).join("/");
+      if (loc) bvPill(x, "📍 " + loc, X, y + 6, "500 " + (n <= 2 ? 22 : 17) + "px " + F, "#F5B841", null, 14, n <= 2 ? 44 : 34);
+    });
+  }
+  function bvPage(x, F, s, photo) {
+    bvEyebrow(x, F, "Conheça " + s.public_name);
+    var talks = bvTalks(s), title = talks[0] || s.headline || s.public_name;
+    x.font = "800 72px " + F; if ("letterSpacing" in x) x.letterSpacing = "-1px";
+    var words = title.split(/\s+/), lines = [], line = "";
+    words.forEach(function (w) { var t = line ? line + " " + w : w; if (x.measureText(t).width > 920 && line) { lines.push(line); line = w; } else line = t; });
+    if (line) lines.push(line);
+    if (lines.length > 2) { x.font = "800 60px " + F; lines = []; line = ""; words.forEach(function (w) { var t = line ? line + " " + w : w; if (x.measureText(t).width > 920 && line) { lines.push(line); line = w; } else line = t; }); if (line) lines.push(line); lines = lines.slice(0, 3); }
+    lines.forEach(function (l, i) { x.fillStyle = i === 0 && lines.length > 1 ? "#fff" : "#F5B841"; x.fillText(l, 80, 210 + i * 78); });
+    if ("letterSpacing" in x) x.letterSpacing = "0px";
+    var y = 210 + (lines.length - 1) * 78 + 56;
+    bvImg(x, photo, 80, y, 300, 350, 24, s.public_name);
+    x.fillStyle = "#E4E2FA"; x.font = "400 31px " + F;
+    bvWrap(x, bvBio(s), 410, y + 44, 590, 44, 8);
+    y += 390;
+    var tx = 80; (s.categories || []).slice(0, 4).forEach(function (c) {
+      x.font = "400 25px " + F; var w = x.measureText(c).width + 44;
+      if (tx + w > 1000) return; // uma linha só de temas
+      bvPill(x, c, tx, y, "400 25px " + F, "rgba(255,255,255,.55)", null, 22, 52); tx += w + 12;
+    });
+    y += 104;
+    var rest = talks.length > 1 ? talks.slice(1) : [];
+    if (rest.length && y + 90 <= 1010) {
+      x.fillStyle = "#C9C7EE"; x.font = "400 28px " + F; x.fillText(rest.length > 1 ? "Outras palestras:" : "Outra palestra:", 80, y); y += 50;
+      rest.forEach(function (t) {
+        if (y > 1010) return;
+        x.fillStyle = "#F5B841"; x.beginPath(); x.arc(88, y - 10, 7, 0, Math.PI * 2); x.fill();
+        x.fillStyle = "#fff"; x.font = "400 30px " + F; y = bvWrap(x, t, 114, y, 886, 40, y > 940 ? 1 : 2) + 16;
+      });
+    }
+    var cy = Math.max(y + 10, 1062);
+    if (cy <= 1080) {
+      bvRR(x, 80, cy, 920, 92, 24); x.strokeStyle = "#F5B841"; x.lineWidth = 2; x.stroke();
+      x.font = "400 29px " + F; x.fillStyle = "#fff"; x.fillText("🎯 Peça um orçamento sem custo pela plataforma", 110, cy + 58);
+    }
+  }
+  function bvCaption(list) {
+    var both = list.every(function (s) { var f = s.formats || []; return f.indexOf("presencial") >= 0 && f.indexOf("online") >= 0; });
+    var tagsMap = { "Liderança": "#lideranca", "Saúde Mental": "#saudemental", "Segurança do Trabalho e SIPAT": "#sipat", "Vendas": "#vendas", "Gestão de Pessoas e RH": "#rh", "Motivacional": "#motivacao", "Saúde e Bem-Estar": "#bemestar", "Comunicação e Oratória": "#comunicacao", "Empreendedorismo": "#empreendedorismo", "Diversidade e Inclusão": "#diversidade", "Tecnologia e Inovação": "#inovacao", "Educação": "#educacao", "Meio Ambiente e ESG": "#esg", "Finanças": "#financas", "Marketing": "#marketing" };
+    var tags = ["#palestrantes", "#palestras"];
+    list.forEach(function (s) { (s.categories || []).forEach(function (c) { if (tagsMap[c] && tags.indexOf(tagsMap[c]) < 0) tags.push(tagsMap[c]); }); });
+    tags = tags.slice(0, 9).concat("#speakerconnect");
+    return (list.length === 1 ? "Boas-vindas a mais um palestrante da SpeakerConnect! 🎤" : "Boas-vindas aos novos palestrantes da SpeakerConnect! 🎤") + "\n\n" +
+      list.map(function (s) {
+        var h = bvHandle(s.instagram), loc = [s.city, s.uf].filter(Boolean).join("/");
+        return s.public_name + (h ? " " + h : "") + (loc ? " (" + loc + ")" : "") + "\n" + String(s.headline || "").replace(/\s+/g, " ").trim();
+      }).join("\n\n") +
+      (both ? "\n\n" + (list.length === 1 ? "Atende presencial e online." : "Todos atendem presencial e online.") : "") +
+      "\n\nTem SIPAT, campanha de saúde ou encontro de líderes pela frente? Veja os perfis e peça um orçamento, sem custo, em speakerconnect.com.br\n\n" + tags.join(" ");
+  }
+  function bvShow(list, imgs) {
+    var out = $("bv-out"), stamp = new Date().toISOString().slice(0, 10);
+    var files = [];
+    out.innerHTML = '<div class="acts" style="margin:4px 0 10px"><button id="bv-all">Baixar todas</button>' + (navigator.canShare ? '<button class="ghost" id="bv-share">Compartilhar (celular)</button>' : "") + '</div>' +
+      '<div id="bv-prev" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px"></div>' +
+      '<h3 style="margin:14px 0 6px">Legenda</h3><textarea id="bv-cap" rows="12" style="width:100%">' + e(bvCaption(list)) + '</textarea>' +
+      '<div class="acts"><button class="ghost" id="bv-copy">Copiar legenda</button></div>' +
+      '<p style="color:var(--mut);font-size:13px">Confira cada imagem antes de postar: o título e as palestras vêm do que o palestrante escreveu no perfil. Collab: marque os @ da legenda.</p><hr style="margin:16px 0">';
+    var prev = $("bv-prev");
+    Promise.all(imgs.map(function (c, i) {
+      return new Promise(function (ok) { c.toBlob(function (b) { ok(b); }, "image/png"); }).then(function (b) {
+        var name = "boasvindas-" + stamp + "-" + (i + 1) + ".png", url = URL.createObjectURL(b);
+        files[i] = new File([b], name, { type: "image/png" });
+        var a = document.createElement("a"); a.href = url; a.download = name; a.title = "Baixar " + name;
+        a.innerHTML = '<img src="' + url + '" alt="Imagem ' + (i + 1) + '" style="height:260px;border-radius:10px;display:block">';
+        a.setAttribute("data-dl", "1"); prev.appendChild(a);
+      });
+    })).then(function () {
+      $("bv-all").onclick = function () { var as = prev.querySelectorAll("a[data-dl]"), k = 0; (function nx() { if (k < as.length) { as[k++].click(); setTimeout(nx, 400); } })(); };
+      if ($("bv-share")) $("bv-share").onclick = function () {
+        var f = files.filter(Boolean);
+        if (navigator.canShare({ files: f })) navigator.share({ files: f, text: $("bv-cap").value }).catch(function () {});
+        else toast("Este aparelho não compartilha várias imagens. Use Baixar todas.");
+      };
+      $("bv-copy").onclick = function () { navigator.clipboard.writeText($("bv-cap").value).then(function () { toast("Legenda copiada."); }); };
+    });
+  }
+
   function render() {
     document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
-    ({ palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenPayments, empresas: screenCompanies, temas: screenThemes, gastos: screenGastos, alertas: screenAlerts, certificados: screenCerts })[tab]();
+    ({ palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenPayments, empresas: screenCompanies, temas: screenThemes, boasvindas: screenWelcome, gastos: screenGastos, alertas: screenAlerts, certificados: screenCerts })[tab]();
   }
 
   function start(session) {
