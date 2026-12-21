@@ -1123,7 +1123,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   }
   function bvEyebrow(x, F, t) { x.font = "500 27px " + F; x.fillStyle = "#F5B841"; if ("letterSpacing" in x) x.letterSpacing = "6px"; x.fillText(t.toUpperCase(), 80, 112); if ("letterSpacing" in x) x.letterSpacing = "0px"; }
   function bvCover(x, F, list, photos) {
-    bvEyebrow(x, F, "Boas-vindas à SpeakerConnect");
+    bvEyebrow(x, F, list.length === 1 ? "Boas-vindas ao novo palestrante" : "Boas-vindas aos novos palestrantes");
     var n = list.length, cols = n <= 2 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
     var gap = n <= 2 ? 28 : 18, W = (920 - gap * (cols - 1)) / cols;
     var H = n === 1 ? 640 : n === 2 ? 600 : rows === 1 ? 460 : n === 4 ? 320 : 300;
