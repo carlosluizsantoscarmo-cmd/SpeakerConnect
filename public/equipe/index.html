@@ -319,7 +319,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     if (!list.length) html += '<div class="empty">Nenhum palestrante nesta lista.</div>';
     else html += '<div class="scroll"><table><thead><tr><th>Palestrante</th><th class="hide">Temas e local</th><th>Situação</th><th>Ações</th></tr></thead><tbody>' + list.map(function (s) {
       var p = data.prof[s.id] || {}, st = SST[s.status] || [s.status, ""];
-      return "<tr><td><div class=\"who-cell\"><span class=\"av\">" + (/^https:/.test(s.photo_url || "") ? '<img src="' + e(s.photo_url) + '" alt="">' : e(initials(s.public_name))) + "</span><div><b>" + e(s.public_name) + "</b>" + (verified(s) ? ' <span class="pill ok">Verificado</span>' : "") +
+      return "<tr><td><div class=\"who-cell\"><span class=\"av\">" + (/^https:/.test(s.photo_url || "") ? '<img src="' + e(s.photo_url) + '" alt="Foto de ' + e(s.public_name) + '" data-zoom="' + e(s.photo_url) + '" style="cursor:zoom-in" title="Ver foto em tamanho maior">' : e(initials(s.public_name))) + "</span><div><b>" + e(s.public_name) + "</b>" + (verified(s) ? ' <span class="pill ok">Verificado</span>' : "") +
         '<div class="sub">Nome no cadastro: ' + e(p.name || "—") + (nameIssue(p.name) ? ' <span class="pill warn" title="O nome da conta precisa ser o nome completo do documento">' + e(nameIssue(p.name)) + "</span>" : "") + "</div>" +
         '<div class="sub">' + e(p.email || "") + (p.phone ? " · " + e(p.phone) : "") + "</div>" +
         (s.headline ? '<div class="sub">' + e(s.headline) + "</div>" : "") +
@@ -1021,7 +1021,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       '<div id="bv-out"></div><div class="tw"><table><thead><tr><th></th><th>Palestrante</th><th>Situação</th><th>Cidade</th><th>Instagram</th><th>Entrou em</th></tr></thead><tbody>' +
       ap.slice(0, 60).map(function (s) {
         return '<tr><td><input type="checkbox" data-bv="' + e(s.id) + '"' + (BV.sel[s.id] ? " checked" : "") + (s.photo_url ? "" : ' disabled title="Sem foto de perfil: só entra no post de boas-vindas depois de enviar a foto"') + '></td><td>' +
-          (s.photo_url ? '<img src="' + e(s.photo_url) + '" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : '<span class="pill" style="margin-right:8px">sem foto</span>') +
+          (s.photo_url ? '<img src="' + e(s.photo_url) + '" alt="Foto de ' + e(s.public_name) + '" data-zoom="' + e(s.photo_url) + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;cursor:zoom-in">' : '<span class="pill" style="margin-right:8px">sem foto</span>') +
           e(s.public_name) + "</td><td>" + tag(s) + "</td><td>" + e([s.city, s.uf].filter(Boolean).join("/")) + "</td><td>" + e(bvHandle(s.instagram) || "—") + "</td><td>" + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
     main.innerHTML = html;
@@ -1269,6 +1269,22 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   sb.auth.onAuthStateChange(function (ev, s) { if (booted && (ev === "SIGNED_IN" || ev === "SIGNED_OUT")) start(s); });
   sb.auth.getSession().then(function (r) { booted = true; start(r.data.session); });
 })();
+
+// Foto em tamanho maior: clique em qualquer imagem com data-zoom
+document.addEventListener("click", function (ev) {
+  var im = ev.target.closest && ev.target.closest("[data-zoom]"); if (!im) return;
+  ev.preventDefault();
+  var ov = document.createElement("div");
+  ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Foto do palestrante");
+  ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(10,10,30,.85);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out";
+  var big = document.createElement("img"); big.src = im.getAttribute("data-zoom"); big.alt = im.alt || "";
+  big.style.cssText = "max-width:min(92vw,720px);max-height:88vh;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#fff";
+  ov.appendChild(big);
+  var close = function () { ov.remove(); document.removeEventListener("keydown", esc); };
+  var esc = function (k) { if (k.key === "Escape") close(); };
+  ov.addEventListener("click", close); document.addEventListener("keydown", esc);
+  document.body.appendChild(ov);
+});
 </script>
 </body>
 </html>
