@@ -1234,10 +1234,12 @@
         var wph = $("wph") ? val("wph").replace(/\D/g, "") : "";
         if (!c.error && wph && (wph.length < 10 || wph.length > 13)) c.error = "Confira o WhatsApp. Use o DDD.";
         if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
+        if (!c.error && sendReview && nameIssue(profile.name, true)) c.error = "Antes de enviar, corrija o nome da sua conta em Minha conta: " + nameIssue(profile.name, true);
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
         busy(btn, true, sendReview ? "Conferindo documento…" : "Salvando…");
         (sendReview ? docCheck() : Promise.resolve({ ok: true })).then(function (dc) {
+        if (dc && dc.ok === true && dc.nome_confere === false) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>O nome do documento não confere com o nome da sua conta.</b> Em <a href="#/conta">Minha conta</a>, coloque seu nome completo exatamente como está no documento e envie de novo. Se o nome já está certo, fale com a gente no WhatsApp (27) 99613-3207.</div>'; return; }
         if (dc && dc.ok === false) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>Confira o documento:</b> ' + e(dc.motivo || "o arquivo não parece um documento de identidade legível.") + " Envie uma foto nítida do RG, CNH, RNE ou passaporte no quadro Documento e tente de novo.</div>"; return; }
         busy(btn, true, "Salvando…");
         (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {
