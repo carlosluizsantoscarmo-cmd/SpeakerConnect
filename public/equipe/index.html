@@ -1008,7 +1008,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
     if (!BV.sel) {
       BV.sel = {};
-      ap.filter(function (s) { return !bvGet(s); }).reverse().slice(0, 5).forEach(function (s) { BV.sel[s.id] = true; });
+      ap.filter(function (s) { return !bvGet(s) && s.photo_url; }).reverse().slice(0, 5).forEach(function (s) { BV.sel[s.id] = true; });
     }
     var tag = function (s) {
       var g = bvGet(s);
@@ -1016,11 +1016,11 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         : g === "adiado" ? '<span class="pill" style="background:#fde8c8;color:#8a5a00">adiado</span> <button class="ghost" data-bvs="' + e(s.id) + '" data-v="" style="padding:4px 10px;font-size:12px">Liberar</button>'
         : '<span class="pill" style="background:#dff3e4;color:#1d6b35">na fila</span> <button class="ghost" data-bvs="' + e(s.id) + '" data-v="adiado" style="padding:4px 10px;font-size:12px">Adiar</button>';
     };
-    var html = '<h2>Boas-vindas da semana</h2><p class="sub" style="color:var(--mut);margin:-4px 0 12px">Marque quem entra no post (até 5, por causa do limite de collab do Instagram). Já vêm marcados os 5 mais antigos da fila, sem quem já foi postado ou está adiado. Depois de publicar, clique em “Marcar selecionados como postados”.</p>' +
+    var html = '<h2>Boas-vindas da semana</h2><p class="sub" style="color:var(--mut);margin:-4px 0 12px">Marque quem entra no post (até 5, por causa do limite de collab do Instagram). Já vêm marcados os 5 mais antigos da fila, sem quem já foi postado ou está adiado. Quem não tem foto de perfil não entra no post. Depois de publicar, clique em “Marcar selecionados como postados”.</p>' +
       '<div class="acts" style="margin-bottom:10px"><button id="bv-go">Gerar imagens</button><button class="ghost" id="bv-done">Marcar selecionados como postados</button><span id="bv-n" style="color:var(--mut);align-self:center"></span></div>' +
       '<div id="bv-out"></div><div class="tw"><table><thead><tr><th></th><th>Palestrante</th><th>Situação</th><th>Cidade</th><th>Instagram</th><th>Entrou em</th></tr></thead><tbody>' +
       ap.slice(0, 60).map(function (s) {
-        return '<tr><td><input type="checkbox" data-bv="' + e(s.id) + '"' + (BV.sel[s.id] ? " checked" : "") + '></td><td>' +
+        return '<tr><td><input type="checkbox" data-bv="' + e(s.id) + '"' + (BV.sel[s.id] ? " checked" : "") + (s.photo_url ? "" : ' disabled title="Sem foto de perfil: só entra no post de boas-vindas depois de enviar a foto"') + '></td><td>' +
           (s.photo_url ? '<img src="' + e(s.photo_url) + '" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">' : '<span class="pill" style="margin-right:8px">sem foto</span>') +
           e(s.public_name) + "</td><td>" + tag(s) + "</td><td>" + e([s.city, s.uf].filter(Boolean).join("/")) + "</td><td>" + e(bvHandle(s.instagram) || "—") + "</td><td>" + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
