@@ -209,7 +209,7 @@
       '<form class="card" id="f" novalidate>' +
       (signup
         ? '<label>Você é <span class="opt">(escolha uma opção)</span></label><div class="tabs" style="margin:0"><button type="button" id="r-speaker" class="' + (tipo === "speaker" ? "on" : "") + '">Sou palestrante</button><button type="button" id="r-company" class="' + (tipo === "company" ? "on" : "") + '">Sou empresa</button></div>' +
-          '<label for="nm">Seu nome</label><input id="nm" autocomplete="name" maxlength="100" required>' +
+          '<label for="nm">Seu nome completo <span class="opt">(igual ao documento)</span></label><input id="nm" autocomplete="name" maxlength="100" required>' +
           '<div id="cwrap"' + (tipo !== "company" ? " hidden" : "") + '><label for="cn">Nome da empresa</label><input id="cn" autocomplete="organization" maxlength="120">' +
             '<label for="cj">CNPJ <span class="muted small">(opcional agora, pedimos na hora de contratar)</span></label><input id="cj" inputmode="numeric" maxlength="18">' +
             '<div class="row"><div style="flex:2"><label for="ci">Cidade</label><input id="ci" maxlength="60" autocomplete="address-level2"></div><div><label for="uf">UF</label>' + ufSelect("uf", "") + '</div></div></div>' +
@@ -277,7 +277,7 @@
       }
       var nm = val("nm"), cn = val("cn"), ph = val("ph").replace(/\D/g, "");
       if (!tipo) { busy(btn, false); return fail("Escolha se você é palestrante ou empresa."); }
-      if (nm.length < 2) { busy(btn, false); return fail("Informe seu nome."); }
+      var nmErr = nameIssue(nm, tipo === "speaker"); if (nmErr) { busy(btn, false); return fail(nmErr); }
       if (tipo === "company" && cn.length < 2) { busy(btn, false); return fail("Informe o nome da empresa."); }
       var cjs = tipo === "company" ? val("cj").replace(/\D/g, "") : "";
       if (tipo === "company" && cjs && cjs.length !== 14) { busy(btn, false); return fail("Confira o CNPJ: são 14 números. Se preferir, deixe em branco e informe na hora de contratar."); }
@@ -668,6 +668,18 @@
   }
 
   // Nome todo em maiúsculas ou minúsculas vira "Maria de Souza" (as partículas de/da/do/dos/das/e ficam minúsculas).
+  // Nome da conta: precisa ser o nome completo da pessoa, igual ao documento (vale para contrato, pagamento e nota).
+  // O nome artístico vai no "Nome público" do perfil.
+  var NOME_GENERICO = /\b(mentalista|palestrante|palestras?|coach|mentor[a]?|oficial|treinamentos?|consultori[ao]|consultor[a]?|empresa|ltda|eireli|epp|grupo|instituto|academia|studio|est[uú]dio|equipe|time|rh|sesmt|contato|comercial|financeiro|admin|teste|test|dr|dra|prof|profa|professor[a]?|psic[oó]log[ao]|astr[oó]log[ao]|terapeuta|master|speaker|show|eventos?|produ[cç][oõ]es)\b/i;
+  function nameIssue(n, speaker) {
+    n = String(n || "").trim().replace(/\s+/g, " ");
+    var tip = speaker ? " Seu nome artístico pode ir no campo Nome público, no seu perfil." : "";
+    if (/[0-9@_#$%&*+=<>\/\\|]/.test(n)) return "Use só letras no seu nome completo, igual ao documento." + tip;
+    var words = n.split(" ").filter(function (w) { return w.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 2 && !/^(de|da|do|das|dos|e)$/i.test(w); });
+    if (words.length < 2) return "Informe seu nome completo, com nome e sobrenome, igual ao documento (ex.: Maria Souza)." + tip;
+    if (NOME_GENERICO.test(n)) return "Informe seu nome completo como está no documento, sem título, profissão ou nome de empresa." + tip;
+    return "";
+  }
   function niceName(n) {
     n = String(n || "").trim().replace(/\s+/g, " ");
     if (!n || (n !== n.toUpperCase() && n !== n.toLowerCase())) return n;
@@ -1312,7 +1324,7 @@
     var miss = co ? companyMissing() : [];
     var html = (miss.length ? '<div class="err" style="margin:0 0 12px"><b>Para fechar uma contratação, falta:</b> ' + e(miss.join(", ")) + (miss.indexOf("logo") > -1 ? ". A logo é enviada no quadro abaixo do formulário." : ".") + "</div>" : "") +
       '<form class="card" id="f" novalidate><h3>Seus dados</h3>' +
-      '<label for="nm">Seu nome</label><input id="nm" maxlength="100" value="' + e(profile.name) + '">' +
+      '<label for="nm">Seu nome completo <span class="opt">(igual ao documento)</span></label><input id="nm" maxlength="100" value="' + e(profile.name) + '">' +
       '<label for="ph">WhatsApp</label><input id="ph" type="tel" inputmode="tel" maxlength="20" value="' + e(profile.phone || "") + '"><p class="hint">Só é mostrado para a outra parte depois do pagamento.</p>' +
       '<label>E-mail</label><input value="' + e(profile.email || user.email || "") + '" disabled>' +
       (co ? '<label for="cn">Nome da empresa</label><input id="cn" maxlength="120" value="' + e(c.company_name || "") + '">' +
@@ -1339,7 +1351,7 @@
       ev.preventDefault();
       var btn = $("save"), ph = val("ph").replace(/\D/g, ""), cj = co ? val("cj").replace(/\D/g, "") : "";
       function fail(t) { $("msg").innerHTML = '<div class="err">' + e(t) + "</div>"; }
-      if (val("nm").length < 2) return fail("Informe seu nome.");
+      var nmErr = nameIssue(val("nm"), !co); if (nmErr) return fail(nmErr);
       if (!ph && profile.role === "speaker") return fail("Informe seu WhatsApp com DDD.");
       if (ph && (ph.length < 10 || ph.length > 13)) return fail("Confira o WhatsApp. Use o DDD.");
       if (co && val("cn").length < 2) return fail("Informe o nome da empresa.");

@@ -295,6 +295,17 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       '<div class="stat"><b>' + Object.keys(asked).length + "</b><span>Empresas que já pediram orçamento</span></div></div>";
   }
 
+  // Nome da conta deve ser o nome completo do documento (mesma regra do cadastro no app).
+  var NOME_GENERICO = /\b(mentalista|palestrante|palestras?|coach|mentor[a]?|oficial|treinamentos?|consultori[ao]|consultor[a]?|empresa|ltda|eireli|epp|grupo|instituto|academia|studio|est[uú]dio|equipe|time|rh|sesmt|contato|comercial|financeiro|admin|teste|test|dr|dra|prof|profa|professor[a]?|psic[oó]log[ao]|astr[oó]log[ao]|terapeuta|master|speaker|show|eventos?|produ[cç][oõ]es)\b/i;
+  function nameIssue(n) {
+    n = String(n || "").trim().replace(/\s+/g, " ");
+    if (!n) return "sem nome no cadastro";
+    if (/[0-9@_#$%&*+=<>\/\\|]/.test(n)) return "nome do cadastro com números ou símbolos";
+    var words = n.split(" ").filter(function (w) { return w.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 2 && !/^(de|da|do|das|dos|e)$/i.test(w); });
+    if (words.length < 2) return "nome do cadastro sem sobrenome";
+    if (NOME_GENERICO.test(n)) return "nome do cadastro com profissão, título ou empresa";
+    return "";
+  }
   // ---------- palestrantes ----------
   var SST = { draft: ["Rascunho", ""], pending: ["Para aprovar", "warn"], approved: ["Publicado", "ok"], rejected: ["Recusado", "err"], suspended: ["Suspenso", "err"] };
   var spFilter = null; // abre em "Para aprovar" se houver alguém esperando; senão, em "Todos"
@@ -309,6 +320,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     else html += '<div class="scroll"><table><thead><tr><th>Palestrante</th><th class="hide">Temas e local</th><th>Situação</th><th>Ações</th></tr></thead><tbody>' + list.map(function (s) {
       var p = data.prof[s.id] || {}, st = SST[s.status] || [s.status, ""];
       return "<tr><td><div class=\"who-cell\"><span class=\"av\">" + (/^https:/.test(s.photo_url || "") ? '<img src="' + e(s.photo_url) + '" alt="">' : e(initials(s.public_name))) + "</span><div><b>" + e(s.public_name) + "</b>" + (verified(s) ? ' <span class="pill ok">Verificado</span>' : "") +
+        '<div class="sub">Nome no cadastro: ' + e(p.name || "—") + (nameIssue(p.name) ? ' <span class="pill warn" title="O nome da conta precisa ser o nome completo do documento">' + e(nameIssue(p.name)) + "</span>" : "") + "</div>" +
         '<div class="sub">' + e(p.email || "") + (p.phone ? " · " + e(p.phone) : "") + "</div>" +
         (s.headline ? '<div class="sub">' + e(s.headline) + "</div>" : "") +
         '<details class="more"><summary>Ver perfil completo</summary><p>' + e(s.bio || "(sem apresentação)") + "</p>" + (s.topics ? "<p>" + e(s.topics) + "</p>" : "") +
@@ -368,7 +380,8 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     var s = data.speakers.filter(function (x) { return x.id === id; })[0];
     var up = function (patch, msg) { btn.disabled = true; return sb.from("speakers").update(patch).eq("id", id).then(function (r) { if (!fail(r)) { toast(msg); refresh(); } else btn.disabled = false; }); };
     if (a === "approve") {
-      var doc = data.docs[id];
+      var doc = data.docs[id], nIss = nameIssue((data.prof[id] || {}).name);
+      if (nIss) return toast("Antes de aprovar: " + nIss + ". O nome da conta precisa ser o nome completo do documento. Use \"Pedir ajustes\" para o palestrante corrigir em Minha conta.", 9000);
       if (!doc || !doc.front_path || !doc.terms_version) {
         return ask("Aprovar sem documento?", s.public_name + " ainda não enviou o documento ou não aceitou o termo do palestrante. Aprovar mesmo assim?", null, "Aprovar mesmo assim")
           .then(function (t) { if (t !== null) up({ status: "approved", review_note: null }, s.public_name + " aprovado."); });
