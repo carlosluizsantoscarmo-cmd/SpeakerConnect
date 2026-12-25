@@ -515,5 +515,12 @@
   }
 
   googleAds();
+
+  // Conversão do Google Ads: clique em qualquer botão de WhatsApp do site (os links abrem em nova aba).
+  document.addEventListener("click", function (ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href*="wa.me/"]') : null;
+    if (!a || typeof window.gtag !== "function") return;
+    try { window.gtag("event", "conversion", { send_to: "AW-18588382651/hSdjCI_Fy9QdELvr0J9F" }); } catch (x) {}
+  }, true);
   document.addEventListener("DOMContentLoaded", function () { chrome(); catbar(); catalog(); profile(); leadForm(); analytics(); });
 })();
