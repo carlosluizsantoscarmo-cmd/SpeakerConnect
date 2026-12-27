@@ -477,7 +477,11 @@ export async function applyPayment(env, request, mp, ctx) {
     patch.status = mp.status;
     patch.refunded_at = new Date().toISOString();
   }
-  await sb(env, `/rest/v1/payments?id=eq.${pay.id}`, { method: "PATCH", body: patch });
+  if (firstTime) {
+    // Webhook e confirmação do app podem chegar juntos: só quem efetivamente muda para "pago" segue como primeira vez.
+    const won = await sb(env, `/rest/v1/payments?id=eq.${pay.id}&status=neq.paid`, { method: "PATCH", body: patch, prefer: "return=representation" });
+    if (!Array.isArray(won) || !won.length) { firstTime = false; await sb(env, `/rest/v1/payments?id=eq.${pay.id}`, { method: "PATCH", body: { mp_payment_id: patch.mp_payment_id } }); }
+  } else await sb(env, `/rest/v1/payments?id=eq.${pay.id}`, { method: "PATCH", body: patch });
   const status = patch.status || pay.status;
   if (pay.kind === "quote" && pay.quote_id && pay.stage !== "balance" && (patch.status === "refunded" || patch.status === "charged_back") && pay.status !== patch.status) {
     await sb(env, `/rest/v1/quotes?id=eq.${pay.quote_id}`, { method: "PATCH", body: { status: "cancelled" } });

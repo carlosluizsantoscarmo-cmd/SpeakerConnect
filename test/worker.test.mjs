@@ -46,6 +46,7 @@ async function setup({ seloReady = true, speakerStatus = "approved", quoteStatus
         continue;
       }
       if (v.startsWith("in.(")) { if (!v.slice(4, -1).split(",").includes(String(r[k]))) return false; continue; }
+      if (v.startsWith("neq.")) { if (String(r[k]) === v.slice(4)) return false; continue; }
       const [, val] = v.split(/^eq\./);
       if (String(r[k]) !== val) return false;
     }
@@ -67,7 +68,7 @@ async function setup({ seloReady = true, speakerStatus = "approved", quoteStatus
       if (method === "GET") return Response.json(filterRows(table, u.searchParams));
       if (method === "POST" && u.pathname.endsWith("speaker_mp_accounts")) { const i = table.findIndex((r) => r.speaker_id === body.speaker_id); if (i >= 0) table[i] = body; else table.push(body); return new Response(null, { status: 201 }); }
       if (method === "POST") { const row = { id: `20000000-0000-0000-0000-00000000000${++seq}`, status: "pending", commission_cents: 0, payout_cents: 0, split: false, created_at: new Date().toISOString(), ...body }; table.push(row); return Response.json([row]); }
-      if (method === "PATCH") { for (const r of filterRows(table, u.searchParams)) Object.assign(r, body); return new Response(null, { status: 204 }); }
+      if (method === "PATCH") { const hit = filterRows(table, u.searchParams); for (const r of hit) Object.assign(r, body); return /return=representation/.test(opt.headers.Prefer || "") ? Response.json(hit) : new Response(null, { status: 204 }); }
     }
     if (u.host === "api.mercadopago.com") mpCalls.push({ path: u.pathname, method, auth: opt.headers.Authorization, headers: opt.headers, body });
     if (u.host === "api.mercadopago.com" && u.pathname === "/oauth/token") return Response.json({ access_token: "NOVO-SELLER", refresh_token: "R", user_id: 888, public_key: "PUB-NOVO", expires_in: 15552000 });
