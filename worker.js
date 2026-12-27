@@ -1260,11 +1260,16 @@ async function sitemap(request, env) {
 }
 
 // ---------- lembrete de perfil incompleto (roda 1x por dia pelo agendador do Cloudflare) ----------
-// 1º lembrete: 1 dia depois do cadastro. 2º: 3 dias depois do 1º. Depois disso, para.
+// 1º lembrete: 1 dia depois do cadastro. 2º: 3 dias depois do 1º. 3º (aviso final): 2 dias antes do prazo.
+// Prazo: rascunho não enviado para análise em 10 dias é excluído (contado a partir de 27/12/2026 para quem já existia).
 const DAY = 864e5;
-const REMINDER_COLS = "id,public_name,headline,bio,categories,topics,city,fee_from_cents,photo_url,created_at,profile_reminders,profile_reminded_at";
+export const DRAFT_DAYS = 10;
+const DRAFT_RULE_FROM = Date.parse("2026-12-27T15:00:00Z");
+export const draftDeadline = (s) => Math.max(Date.parse(s.created_at) || 0, DRAFT_RULE_FROM) + DRAFT_DAYS * DAY;
+const fmtDay = (t) => new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+const REMINDER_COLS = "id,public_name,headline,bio,categories,topics,city,uf,fee_from_cents,photo_url,created_at,profile_reminders,profile_reminded_at";
 
-export function missingProfile(s, doc) {
+export function missingProfile(s, doc, extra) {
   const m = [];
   if (!s.photo_url) m.push("foto");
   if (!s.headline) m.push("título (uma frase sobre o que você faz)");
@@ -1275,6 +1280,8 @@ export function missingProfile(s, doc) {
   if (!s.fee_from_cents) m.push("valor de referência");
   if (!doc || !doc.front_path) m.push("foto do documento (só a equipe vê)");
   if (!doc || !doc.terms_version) m.push("aceite do termo do palestrante");
+  if (extra && !extra.gender) m.push("gênero (não aparece no perfil)");
+  if (extra && !extra.mp) m.push("conectar sua conta do Mercado Pago (em Minha conta)");
   return m;
 }
 
@@ -1282,12 +1289,22 @@ export function reminderDue(s, now) {
   const n = Number(s.profile_reminders) || 0;
   if (n === 0) return now - Date.parse(s.created_at) >= DAY;
   if (n === 1) return now - Date.parse(s.profile_reminded_at || 0) >= 3 * DAY;
+  if (n === 2) return now >= draftDeadline(s) - 2 * DAY && now < draftDeadline(s) && now - Date.parse(s.profile_reminded_at || 0) >= DAY;
   return false;
 }
 
 export function reminderMail(env, s, p, miss) {
-  const second = (Number(s.profile_reminders) || 0) >= 1;
+  const n = Number(s.profile_reminders) || 0, second = n >= 1, last = n >= 2;
   const nome = first(p.name || s.public_name) || "tudo bem";
+  const prazo = `Um detalhe importante: cadastros que não são enviados para análise em ${DRAFT_DAYS} dias são excluídos. O seu fica disponível até ${fmtDay(draftDeadline(s))}.`;
+  if (last) {
+    const meio = miss.length ? "Falta completar:\n" + miss.map((x) => "• " + x).join("\n") + '\n\nDepois é só tocar em "Salvar e enviar para análise".' : 'Está tudo preenchido! Só falta tocar em "Salvar e enviar para análise".';
+    return {
+      to: p.email,
+      subject: "Seu cadastro de palestrante será excluído em 2 dias",
+      text: `Olá, ${nome}!\n\nSeu perfil no ${BRAND} ainda está em rascunho e será excluído em ${fmtDay(draftDeadline(s))} se não for enviado para análise.\n\n${meio}\n\nCompletar agora: ${siteBase(env)}/app/#/perfil\n\nSe preferir, depois você pode criar uma conta nova a qualquer momento.\n\nPrecisa de ajuda? É só responder este e-mail.\n\nVocê recebe este e-mail porque criou uma conta de palestrante no ${BRAND}.`,
+    };
+  }
   const abre = second
     ? "Passando para lembrar: seu perfil no SpeakerConnect ainda está em rascunho, e as empresas só encontram perfis aprovados."
     : "Obrigado por se cadastrar no SpeakerConnect! Seu perfil ainda está em rascunho, e as empresas só encontram perfis aprovados.";
@@ -1297,25 +1314,30 @@ export function reminderMail(env, s, p, miss) {
   return {
     to: p.email,
     subject: second ? "Seu perfil de palestrante ainda não está no ar" : "Falta pouco para seu perfil aparecer para as empresas",
-    text: `Olá, ${nome}!\n\n${abre}\n\n${meio} Nossa equipe revisa em até 2 dias úteis.\n\nCompletar agora: ${siteBase(env)}/app/#/perfil\n\nPrecisa de ajuda? É só responder este e-mail.\n\nVocê recebe este e-mail porque criou uma conta de palestrante no ${BRAND}.`,
+    text: `Olá, ${nome}!\n\n${abre}\n\n${meio} Nossa equipe revisa em até 2 dias úteis.\n\n${prazo}\n\nCompletar agora: ${siteBase(env)}/app/#/perfil\n\nPrecisa de ajuda? É só responder este e-mail.\n\nVocê recebe este e-mail porque criou uma conta de palestrante no ${BRAND}.`,
   };
 }
 
 export async function profileReminders(env, now = Date.now()) {
   if (!configured(env) || !env.RESEND_API_KEY) return 0;
-  const rows = await sb(env, `/rest/v1/speakers?status=eq.draft&profile_reminders=lt.2&select=${REMINDER_COLS}&order=created_at.asc&limit=300`);
+  const rows = await sb(env, `/rest/v1/speakers?status=eq.draft&profile_reminders=lt.3&select=${REMINDER_COLS}&order=created_at.asc&limit=300`);
   const due = (Array.isArray(rows) ? rows : []).filter((s) => UUID.test(s.id || "") && reminderDue(s, now)).slice(0, 50);
   if (!due.length) return 0;
   const ids = due.map((s) => s.id).join(",");
-  const [docs, profs] = await Promise.all([
+  const [docs, profs, privs, mps] = await Promise.all([
     sb(env, `/rest/v1/speaker_documents?speaker_id=in.(${ids})&select=speaker_id,front_path,terms_version`),
     sb(env, `/rest/v1/profiles?id=in.(${ids})&select=id,name,email`),
+    sb(env, `/rest/v1/speaker_private?speaker_id=in.(${ids})&select=speaker_id,gender,gender_source`).catch(() => null),
+    sb(env, `/rest/v1/speaker_mp_accounts?speaker_id=in.(${ids})&select=speaker_id`).catch(() => null),
   ]);
   let sent = 0;
   for (const s of due) {
     const p = (profs || []).find((x) => x.id === s.id);
     if (!p || !p.email) continue;
-    const mail = reminderMail(env, s, p, missingProfile(s, (docs || []).find((d) => d.speaker_id === s.id)));
+    const extra = Array.isArray(privs) && Array.isArray(mps) ? {
+      gender: privs.some((x) => x.speaker_id === s.id && x.gender && x.gender_source === "informado"),
+      mp: mps.some((x) => x.speaker_id === s.id) || s.uf === "PT" } : null;
+    const mail = reminderMail(env, s, p, missingProfile(s, (docs || []).find((d) => d.speaker_id === s.id), extra));
     // Marca antes de enviar: se a marcação falhar, não envia (nunca manda o mesmo lembrete duas vezes).
     try {
       const n = Number(s.profile_reminders) || 0;
@@ -1327,6 +1349,37 @@ export async function profileReminders(env, now = Date.now()) {
     if (await sendMail(env, mail)) sent++;
   }
   return sent;
+}
+
+// ---------- exclusão de rascunhos vencidos (10 dias sem enviar para análise) ----------
+// Só apaga conta de palestrante em rascunho, sem nenhum pedido ou pagamento. Até 20 por dia. Avisa a equipe com a lista.
+export async function purgeStaleDrafts(env, now = Date.now()) {
+  if (!configured(env) || !env.SUPABASE_SERVICE_ROLE_KEY) return 0;
+  const rows = await sb(env, `/rest/v1/speakers?status=eq.draft&select=id,public_name,created_at&order=created_at.asc&limit=500`);
+  const due = (Array.isArray(rows) ? rows : []).filter((s) => UUID.test(s.id || "") && now >= draftDeadline(s)).slice(0, 20);
+  const base = env.SUPABASE_URL.replace(/\/$/, ""), H = { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY };
+  const gone = [];
+  for (const s of due) {
+    try {
+      const [prof, q, pay, doc] = await Promise.all([
+        one(env, `/rest/v1/profiles?id=eq.${s.id}&select=id,role,name,email`).catch(() => null),
+        sb(env, `/rest/v1/quotes?or=(speaker_id.eq.${s.id},company_id.eq.${s.id})&select=id&limit=1`),
+        sb(env, `/rest/v1/payments?or=(speaker_id.eq.${s.id},user_id.eq.${s.id})&select=id&limit=1`),
+        one(env, `/rest/v1/speaker_documents?speaker_id=eq.${s.id}&select=front_path,back_path`).catch(() => null),
+      ]);
+      if (!prof || prof.role !== "speaker") continue;
+      if ((Array.isArray(q) && q.length) || (Array.isArray(pay) && pay.length)) continue;
+      const again = await one(env, `/rest/v1/speakers?id=eq.${s.id}&status=eq.draft&select=id`).catch(() => null);
+      if (!again) continue;
+      const paths = doc ? [doc.front_path, doc.back_path].filter(Boolean) : [];
+      if (paths.length) await fetch(base + "/storage/v1/object/documentos", { method: "DELETE", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify({ prefixes: paths }) }).catch(() => null);
+      const r = await fetch(base + "/auth/v1/admin/users/" + s.id, { method: "DELETE", headers: H });
+      if (r.ok) gone.push(`${line(s.public_name || prof.name, 80)} (${prof.email || "sem e-mail"}, cadastro em ${fmtDay(Date.parse(s.created_at))})`);
+      else console.error("rascunho: falha ao excluir", s.id, r.status);
+    } catch (e) { console.error("rascunho: erro ao excluir", s.id, e && e.message); }
+  }
+  if (gone.length && env.NOTIFY_EMAIL) await sendMail(env, { to: env.NOTIFY_EMAIL, subject: `Rascunhos excluídos (${DRAFT_DAYS} dias sem concluir): ${gone.length}`, text: "Cadastros de palestrante excluídos hoje por não terem sido enviados para análise em " + DRAFT_DAYS + " dias:\n\n" + gone.map((x) => "• " + x).join("\n") });
+  return gone.length;
 }
 
 // ---------- lembrete do saldo (sinal pago, saldo em aberto) ----------
@@ -1822,6 +1875,8 @@ export default {
         .catch((e) => console.error("lembretes de perfil falharam:", e && e.message)),
       balanceReminders(env).then((n) => console.log("lembretes de saldo enviados:", n))
         .catch((e) => console.error("lembretes de saldo falharam:", e && e.message)),
+      purgeStaleDrafts(env).then((n) => console.log("rascunhos vencidos excluídos:", n))
+        .catch((e) => console.error("exclusão de rascunhos falhou:", e && e.message)),
     ]));
   },
 };

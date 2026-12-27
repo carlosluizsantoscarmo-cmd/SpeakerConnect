@@ -418,6 +418,7 @@
       [(s.categories || []).length > 0, "Pelo menos um tema"], [!!(s.city && s.uf), "Cidade e estado"], [!!s.fee_from_cents, "Valor de referência"],
       [docOk(myDoc), "Documento de identidade (frente e verso)"], [!!(myDoc && myDoc.terms_version), "Termo do palestrante aceito"]
     ];
+    items.push([!!(myGender && myGender.gender && myGender.gender_source === "informado"), "Gênero"]);
     if (!isAbroad(s)) items.push([mpConn === true, "Conta do Mercado Pago conectada"]);
     return '<ul class="steps">' + items.map(function (i) { return '<li class="' + (i[0] ? "done" : "") + '"><span class="dot">' + (i[0] ? icon("check", 14) : "") + "</span>" + e(i[1]) + "</li>"; }).join("") + "</ul>";
   }
@@ -447,8 +448,13 @@
     if (s.status === "pending") return '<div class="card"><span class="pill warn">Em análise</span><h3 style="margin-top:10px">Recebemos seu perfil</h3><p class="muted small" style="margin:0">Nossa equipe revisa em até 2 dias úteis e avisa você por e-mail.</p></div>';
     if (s.status === "suspended") return '<div class="card"><span class="pill err">Suspenso</span><p class="muted small" style="margin:10px 0 0">Seu perfil está fora do ar. Fale com a equipe para entender o motivo.</p></div>';
     return '<div class="card">' + (s.status === "rejected" ? '<span class="pill err">Precisa de ajustes</span>' + (s.review_note ? '<p class="small" style="margin:10px 0 0"><b>O que ajustar:</b> ' + e(s.review_note) + "</p>" : "") : "<h3>Complete seu perfil</h3>") +
-      '<p class="muted small" style="margin:6px 0 0">Depois envie para análise. Perfis aprovados aparecem para as empresas.</p>' + profileChecklist(s) +
+      '<p class="muted small" style="margin:6px 0 0">Depois envie para análise. Perfis aprovados aparecem para as empresas.</p>' +
+      (s.status === "draft" ? '<p class="small" style="margin:8px 0 0"><b>Atenção:</b> cadastros não enviados para análise em 10 dias são excluídos. O seu fica disponível até <b>' + e(draftDeadline(s)) + "</b>.</p>" : "") + profileChecklist(s) +
       '<a class="btn full" href="#/perfil">Editar meu perfil</a></div>';
+  }
+  function draftDeadline(s) {
+    var t = Math.max(Date.parse(s.created_at) || 0, Date.parse("2026-12-27T15:00:00Z")) + 10 * 864e5;
+    return new Date(t).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   }
   function seloCard() {
     var s = me || {};
@@ -477,9 +483,9 @@
   }
   function genderCard() {
     var g = myGender && myGender.gender_source === "informado" ? myGender.gender : "";
-    return '<div class="card"><label for="gd" style="margin-top:0">Gênero <span class="opt">(opcional)</span></label><select id="gd"><option value="">Selecione</option>' +
+    return '<div class="card"><label for="gd" style="margin-top:0">Gênero</label><select id="gd"><option value="">Selecione</option>' +
       GENDERS.map(function (o) { return '<option value="' + o[0] + '"' + (g === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
-      '</select><p class="hint">Não aparece no seu perfil. Usamos só em números gerais da plataforma.</p></div>';
+      '</select><p class="hint">Obrigatório para enviar para análise. Não aparece no seu perfil: usamos só em números gerais da plataforma.</p></div>';
   }
   function saveGender() {
     var el = $("gd"); if (!el || !el.value) return Promise.resolve();
@@ -624,7 +630,7 @@
       (profile.role === "speaker" ? "Seus palcos começam aqui" : "Encontre o palestrante do seu próximo evento") + "</h1>" +
       (profile.role === "company" ? '<a class="btn spot full" href="/#palestrantes">' + icon("search", 18) + "Ver palestrantes</a>" : "") + "</div>";
     shell('<p class="boot" style="padding:30px 0">Carregando…</p>', "home", head);
-    Promise.all([myQuotes(), loadMpConn()]).then(function (res) {
+    Promise.all([myQuotes(), loadMpConn(), loadGender()]).then(function (res) {
       var qs = res[0];
       var open = qs.filter(function (q) { return ["requested", "proposed", "accepted"].indexOf(q.status) > -1; });
       var html = termsUpdateCard();
@@ -1256,6 +1262,7 @@
         var wph = $("wph") ? val("wph").replace(/\D/g, "") : "";
         if (!c.error && wph && (wph.length < 10 || wph.length > 13)) c.error = "Confira o WhatsApp. Use o DDD.";
         if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
+        if (!c.error && sendReview && !($("gd") && $("gd").value)) c.error = "Informe seu gênero antes de enviar para análise.";
         if (!c.error && sendReview && !mpConn && !ABROAD[c.data.uf]) c.error = "Conecte sua conta do Mercado Pago antes de enviar para análise. É por ela que as empresas pagam quando contratam você.";
         if (!c.error && sendReview && nameIssue(profile.name, true)) c.error = "Antes de enviar, corrija o nome da sua conta em Minha conta: " + nameIssue(profile.name, true);
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
@@ -1267,8 +1274,7 @@
         busy(btn, true, "Salvando…");
         (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {
         if (pr.error) { busy(btn, false); $("msg").innerHTML = '<div class="err">' + e(friendly(pr.error)) + "</div>"; return; }
-        saveGender();
-        sb.from("speakers").update(c.data).eq("id", user.id).select("*").single().then(function (r) {
+        saveGender().then(function () { return sb.from("speakers").update(c.data).eq("id", user.id).select("*").single(); }).then(function (r) {
           busy(btn, false);
           if (r.error) { var bt = [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n"); logBlocked(r.error, "perfil", bt); $("msg").innerHTML = '<div class="err">' + e(blockedMsg(r.error, bt, false)) + "</div>"; return; }
           me = r.data;

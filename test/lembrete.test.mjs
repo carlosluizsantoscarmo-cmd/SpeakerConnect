@@ -90,3 +90,37 @@ test("agendador chama os lembretes", async () => {
   let p; await worker.scheduled({}, env, { waitUntil: (x) => { p = x; } }); await p;
   assert.equal(mails.length, 1);
 });
+
+test("prazo de 10 dias: conta a partir de 27/12/2026 para quem já existia", async () => {
+  const { draftDeadline } = await import("../worker.js");
+  assert.equal(new Date(draftDeadline({ created_at: "2026-11-01T10:00:00Z" })).toISOString(), "2027-01-06T15:00:00.000Z");
+  assert.equal(new Date(draftDeadline({ created_at: "2027-01-10T10:00:00Z" })).toISOString(), "2027-01-20T10:00:00.000Z");
+});
+
+test("aviso final 2 dias antes do prazo", () => {
+  const T = Date.parse("2027-01-05T12:00:00Z");
+  assert.equal(reminderDue({ profile_reminders: 2, created_at: "2026-11-01T10:00:00Z", profile_reminded_at: "2026-12-30T10:00:00Z" }, T), true);
+  assert.equal(reminderDue({ profile_reminders: 2, created_at: "2026-11-01T10:00:00Z", profile_reminded_at: "2026-12-30T10:00:00Z" }, Date.parse("2027-01-02T12:00:00Z")), false);
+});
+
+test("exclui só rascunho vencido, de palestrante, sem pedidos", async () => {
+  const { purgeStaleDrafts } = await import("../worker.js");
+  const T = Date.parse("2027-01-07T12:00:00Z"), dels = [], mails = [];
+  globalThis.fetch = async (u, init = {}) => {
+    u = String(u);
+    if (u.startsWith("https://api.resend.com")) { mails.push(JSON.parse(init.body)); return new Response("{}"); }
+    if (init.method === "DELETE") { dels.push(u); return new Response("{}"); }
+    if (u.includes("/rest/v1/speakers?status=eq.draft&select")) return Response.json([{ id: A, public_name: "Ana", created_at: "2026-11-01T10:00:00Z" }, { id: B, public_name: "Bruno", created_at: "2026-11-01T10:00:00Z" }, { id: C, public_name: "Caio", created_at: "2027-01-05T10:00:00Z" }]);
+    if (u.includes("/rest/v1/profiles")) { const id = u.match(/id=eq\.([0-9a-f-]+)/)[1]; return Response.json([{ id, role: "speaker", name: "X", email: "x@x.com" }]); }
+    if (u.includes("/rest/v1/quotes")) return Response.json(u.includes(B) ? [{ id: "q" }] : []);
+    if (u.includes("/rest/v1/payments")) return Response.json([]);
+    if (u.includes("/rest/v1/speaker_documents")) return Response.json([{ front_path: A + "/f.jpg", back_path: null }]);
+    if (u.includes("/rest/v1/speakers?id=eq.")) return Response.json([{ id: "x" }]);
+    return new Response("[]");
+  };
+  const env = { SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "srv", RESEND_API_KEY: "re_x", NOTIFY_EMAIL: "admin@x.com" };
+  assert.equal(await purgeStaleDrafts(env, T), 1);
+  assert.ok(dels.some((u) => u.endsWith("/auth/v1/admin/users/" + A)));
+  assert.ok(!dels.some((u) => u.includes(B) || u.includes(C)));
+  assert.equal(mails.length, 1);
+});

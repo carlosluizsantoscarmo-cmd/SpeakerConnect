@@ -1,5 +1,5 @@
 -- 27/12/2026: gênero privado do palestrante, lista de quem conectou o Mercado Pago (só equipe)
--- e trava: só envia para análise com Mercado Pago conectado (exceto quem mora fora do Brasil).
+-- e travas para enviar para análise: gênero informado e Mercado Pago conectado (exceto quem mora fora do Brasil).
 
 create table if not exists public.speaker_private (
   speaker_id uuid primary key references public.speakers(id) on delete cascade,
@@ -69,6 +69,10 @@ begin
   if new.status = 'pending' and old.status is distinct from 'pending' and coalesce(new.uf, '') not in ('PT')
      and not exists (select 1 from public.speaker_mp_accounts m where m.speaker_id = new.id) then
     raise exception 'Conecte sua conta do Mercado Pago antes de enviar para análise.' using errcode = '23514';
+  end if;
+  if new.status = 'pending' and old.status is distinct from 'pending'
+     and not exists (select 1 from public.speaker_private g where g.speaker_id = new.id and g.gender is not null and g.gender_source = 'informado') then
+    raise exception 'Informe seu gênero no perfil antes de enviar para análise.' using errcode = '23514';
   end if;
   return new;
 end $function$;
