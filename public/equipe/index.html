@@ -875,9 +875,12 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     if (mpSet) {
       var miss = br.filter(function (s) { return !mpOk(s); }).sort(function (a, b) { return (a.public_name || "").localeCompare(b.public_name || ""); });
       html += '<div class="bar"><h1 class="grow" style="font-size:20px">Falta conectar o Mercado Pago (' + miss.length + ")</h1></div>" +
-        (miss.length ? "<table><thead><tr><th>Palestrante</th><th>Cidade</th><th>WhatsApp</th><th class=\"hide\">Cadastro em</th></tr></thead><tbody>" + miss.map(function (s) {
+        (miss.length ? "<table><thead><tr><th>Palestrante</th><th>Cidade</th><th>WhatsApp (abre com a mensagem pronta)</th><th class=\"hide\">Cadastro em</th></tr></thead><tbody>" + miss.map(function (s) {
           var p = data.prof[s.id] || {}, ph = (p.phone || "").replace(/\D/g, "");
-          return "<tr><td><b>" + e(s.public_name) + "</b></td><td>" + e((s.city || "") + (s.uf ? "/" + s.uf : "")) + "</td><td>" + (ph ? '<a href="https://wa.me/' + (ph.length <= 11 ? "55" : "") + ph + '" target="_blank" rel="noopener">' + e(p.phone) + "</a>" : "—") + '</td><td class="hide">' + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
+          var nome = String(p.name || s.public_name || "").trim().split(/\s+/)[0] || "";
+          nome = nome ? nome.charAt(0).toUpperCase() + nome.slice(1).toLowerCase() : "";
+          var txt = "Olá, " + nome + ", tudo bem? Aqui é o Carlos, da SpeakerConnect.\n\nSeu perfil já está publicado e as empresas já encontram você no site. Só falta um passo para elas conseguirem contratar você: conectar sua conta do Mercado Pago.\n\nÉ rapidinho:\n1. Entre em speakerconnect.com.br/app\n2. Vá em Minha conta\n3. Toque em \"Conectar minha conta do Mercado Pago\"\n\nSe não tiver conta, dá para criar na hora, de graça. E se o seu banco for outro, você recebe no Mercado Pago e passa por Pix para o seu banco quando quiser, sem custo.\n\nQualquer dúvida, é só me chamar aqui.";
+          return "<tr><td><b>" + e(s.public_name) + "</b></td><td>" + e((s.city || "") + (s.uf ? "/" + s.uf : "")) + "</td><td>" + (ph ? '<a href="https://wa.me/' + (ph.length <= 11 ? "55" : "") + ph + "?text=" + encodeURIComponent(txt) + '" target="_blank" rel="noopener">' + e(p.phone) + "</a>" : "—") + '</td><td class="hide">' + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
         }).join("") + "</tbody></table>" : '<div class="empty">Todos os aprovados já conectaram. 🎉</div>');
     }
     main.innerHTML = html;
