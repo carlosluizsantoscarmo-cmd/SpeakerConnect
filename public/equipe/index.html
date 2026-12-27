@@ -87,6 +87,12 @@ dialog textarea{width:100%;min-height:110px;margin:10px 0}
 .lgi .acts button{flex:1;padding:8px}
 h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
 .dt{font:800 20px var(--f-display);line-height:1}.dt small{display:block;font:600 12px var(--f-body);color:var(--mut);margin-top:3px;text-transform:capitalize}
+.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:18px}
+.ibox{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.ibox h3{margin:0 0 10px;font:800 16px var(--f-display)}
+.ibar{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
+.ibar .t{height:10px;border-radius:99px;background:#ECEBFD;overflow:hidden}.ibar .t i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.ibar b{text-align:right}.ibox .note{color:var(--mut);font-size:12.5px;margin:8px 0 0}
 .stat.s-warn b{color:var(--warn)}.stat.s-err{border-color:#EBC1BD}.stat.s-err b{color:var(--err)}
 </style>
 </head>
@@ -94,6 +100,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
 <header><div class="in">
   <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>Equipe</span>
   <nav id="tabs" hidden aria-label="Seções">
+    <button data-t="indicadores">Indicadores</button>
     <button data-t="palestrantes" class="on">Palestrantes<span class="n" id="n-pend" hidden></span></button>
     <button data-t="indicacoes">Indicações<span class="n" id="n-lead" hidden></span></button>
     <button data-t="pedidos">Pedidos<span class="n" id="n-ped" hidden></span></button>
@@ -232,7 +239,9 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       sb.from("certificates").select("id,event_id,code,name,email,created_at").order("created_at").limit(20000),
       sb.from("speaker_reviews").select("*").order("created_at", { ascending: false }).limit(500),
       sb.from("expenses").select("*").order("spent_on", { ascending: false, nullsFirst: true }).limit(5000),
-      sb.from("recurring_expenses").select("*").order("due_day")
+      sb.from("recurring_expenses").select("*").order("due_day"),
+      sb.rpc("mp_connected_ids"),
+      sb.from("speaker_private").select("*").limit(5000)
     ]).then(function (r) {
       var bad = r.slice(0, 8).filter(function (x) { return x.error; })[0];
       if (bad) throw bad.error;
@@ -246,6 +255,8 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       data.expenses = (!r[12].error && r[12].data) || [];
       data.recurring = (!r[13].error && r[13].data) || [];
       data.gastosOff = !!(r[12].error || r[13].error);
+      data.mpIds = r[14].error ? null : (r[14].data || []).map(function (x) { return typeof x === "string" ? x : x.speaker_id || x.mp_connected_ids; });
+      data.priv = {}; (r[15].error ? [] : r[15].data || []).forEach(function (x) { data.priv[x.speaker_id] = x; });
       // contas fixas com valor definido: lança sozinho no dia do vencimento (ex.: Assinatura Claude, dia 02)
       var autoRows = data.gastosOff ? [] : dueBills().filter(function (b) { return !b.paid && b.r.amount_cents != null && b.due <= today(); }).map(function (b) {
         return { spent_on: b.due, category: b.r.category, description: b.r.description + " – " + new Date(b.due + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }), amount_cents: b.r.amount_cents, method: b.r.method, recurring_id: b.r.id, notes: "Lançado automaticamente" };
@@ -810,6 +821,68 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
   }
 
   // ---------- temas ----------
+  // ---------- indicadores ----------
+  function screenIndicators() {
+    var all = data.speakers, ap = all.filter(function (s) { return s.status === "approved"; });
+    var abroad = function (s) { return s.uf === "PT"; };
+    var mpSet = data.mpIds ? new Set(data.mpIds) : null;
+    var mpOk = function (s) { return mpSet ? mpSet.has(s.id) : null; };
+    var vidOk = function (s) { return !!(s.video_url && /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}|vimeo\.com\/\d+/.test(s.video_url)); };
+    var selo = function (s) { return s.verified_until && (s.verified_until === "infinity" || new Date(s.verified_until) > new Date()); };
+    function count(list, key) { var m = {}; list.forEach(function (x) { [].concat(key(x)).forEach(function (k) { if (k == null || k === "") k = "Não informado"; m[k] = (m[k] || 0) + 1; }); }); return Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return b[1] - a[1] || String(a[0]).localeCompare(String(b[0])); }); }
+    function bars(rows, total, limit) {
+      var max = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+      return (limit ? rows.slice(0, limit) : rows).map(function (r) { return '<div class="ibar"><span>' + e(r[0]) + '</span><span class="t"><i style="width:' + Math.round(r[1] / max * 100) + '%"></i></span><b>' + r[1] + "</b></div>"; }).join("") || '<p class="note">Sem dados ainda.</p>';
+    }
+    function box(t, inner, note) { return '<div class="ibox"><h3>' + e(t) + "</h3>" + inner + (note ? '<p class="note">' + note + "</p>" : "") + "</div>"; }
+    function pct(n, d) { return d ? Math.round(n / d * 100) + "%" : "0%"; }
+    var br = ap.filter(function (s) { return !abroad(s); });
+    var nMp = mpSet ? br.filter(mpOk).length : null;
+    var html = '<div class="bar"><h1 class="grow">Indicadores</h1><span style="color:var(--mut);font-size:13.5px">Contam só palestrantes aprovados, salvo onde indicado.</span></div>' +
+      '<div class="stats">' +
+      '<div class="stat"><b>' + ap.length + "</b><span>Palestrantes aprovados</span></div>" +
+      '<div class="stat' + (nMp != null && nMp < br.length ? " s-warn" : "") + '"><b>' + (nMp == null ? "—" : nMp + " de " + br.length) + "</b><span>Prontos para receber (Mercado Pago) " + (nMp == null ? "" : "· " + pct(nMp, br.length)) + "</span></div>" +
+      '<div class="stat"><b>' + ap.filter(vidOk).length + "</b><span>Com vídeo · " + pct(ap.filter(vidOk).length, ap.length) + "</span></div>" +
+      '<div class="stat"><b>' + ap.filter(function (s) { return s.invoice === "cnpj" || s.invoice === "mei"; }).length + "</b><span>Emitem nota fiscal</span></div>" +
+      '<div class="stat"><b>' + ap.filter(selo).length + "</b><span>Selo verificado ativo</span></div>" +
+      '<div class="stat"><b>' + count(ap, function (s) { return s.uf; }).length + "</b><span>Estados (e países)</span></div>" +
+      '<div class="stat"><b>' + all.filter(function (s) { return s.status === "draft"; }).length + " / " + all.filter(function (s) { return s.status === "pending"; }).length + "</b><span>Em rascunho / aguardando análise</span></div>" +
+      "</div>";
+    var gRows = count(ap, function (s) { var g = data.priv[s.id]; return g && g.gender ? ({ feminino: "Feminino", masculino: "Masculino", outro: "Outro", nao_informar: "Prefere não informar" })[g.gender] : null; });
+    var est = ap.filter(function (s) { var g = data.priv[s.id]; return g && g.gender_source === "estimado"; }).length;
+    var cats = (data.categories || []).map(function (c) { return c.name; });
+    var catRows = cats.map(function (c) { return [c, ap.filter(function (s) { return (s.categories || []).indexOf(c) > -1; }).length]; }).sort(function (a, b) { return b[1] - a[1]; });
+    var months = count(all, function (s) { return (s.created_at || "").slice(0, 7); }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).map(function (r) { var p = r[0].split("-"); return [p.length === 2 ? new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }) : r[0], r[1]]; });
+    var funil = [["Rascunho", "draft"], ["Aguardando análise", "pending"], ["Aprovado", "approved"], ["Precisa de ajustes", "rejected"], ["Suspenso", "suspended"]].map(function (x) { return [x[0], all.filter(function (s) { return s.status === x[1]; }).length]; });
+    var ready = [["Foto", ap.filter(function (s) { return s.photo_url; }).length], ["Vídeo", ap.filter(vidOk).length], ["Lista de palestras", ap.filter(function (s) { return (s.topics || "").trim(); }).length], ["Valor de referência", ap.filter(function (s) { return s.fee_from_cents; }).length], ["Nota fiscal informada", ap.filter(function (s) { return s.invoice; }).length]];
+    if (nMp != null) ready.unshift(["Mercado Pago conectado", nMp]);
+    var fmt = [["Presencial", ap.filter(function (s) { return (s.formats || []).indexOf("presencial") > -1; }).length], ["Online", ap.filter(function (s) { return (s.formats || []).indexOf("online") > -1; }).length]];
+    var qs = data.quotes || [], spById = {}; all.forEach(function (s) { spById[s.id] = s; });
+    var qCat = count(qs, function (q) { var s = spById[q.speaker_id]; return s && (s.categories || []).length ? s.categories : null; });
+    var qUf = count(qs, function (q) { return q.format === "online" ? "Online" : q.uf; });
+    html += '<div class="ind">' +
+      box("Por estado", bars(count(ap, function (s) { return s.uf; }), ap.length)) +
+      box("Por cidade", bars(count(ap, function (s) { return s.city ? s.city.trim() + (s.uf ? "/" + s.uf : "") : null; }), ap.length, 15), "As 15 cidades com mais palestrantes.") +
+      box("Por gênero", bars(gRows, ap.length), est ? est + " de " + ap.length + " estimados pelo primeiro nome. O palestrante pode informar no perfil e substitui a estimativa." : "Informado pelo próprio palestrante no perfil.") +
+      box("Por tema", bars(catRows, ap.length), "Um palestrante pode ter até 5 temas. Temas com poucos nomes são boas buscas para convites.") +
+      box("Perfil pronto para contratar", bars(ready, ap.length), "Quantos aprovados têm cada item." + (nMp == null ? " Mercado Pago: indicador indisponível." : "")) +
+      box("Formato", bars(fmt, ap.length)) +
+      box("Situação dos cadastros (todos)", bars(funil, all.length)) +
+      box("Cadastros por mês (todos)", bars(months, all.length)) +
+      box("Pedidos de orçamento por tema", bars(qCat, qs.length, 10), qs.length + " pedido(s) no total. Compare com os temas acima para ver onde falta palestrante.") +
+      box("Pedidos de orçamento por estado do evento", bars(qUf, qs.length, 10)) +
+      "</div>";
+    if (mpSet) {
+      var miss = br.filter(function (s) { return !mpOk(s); }).sort(function (a, b) { return (a.public_name || "").localeCompare(b.public_name || ""); });
+      html += '<div class="bar"><h1 class="grow" style="font-size:20px">Falta conectar o Mercado Pago (' + miss.length + ")</h1></div>" +
+        (miss.length ? "<table><thead><tr><th>Palestrante</th><th>Cidade</th><th>WhatsApp</th><th class=\"hide\">Cadastro em</th></tr></thead><tbody>" + miss.map(function (s) {
+          var p = data.prof[s.id] || {}, ph = (p.phone || "").replace(/\D/g, "");
+          return "<tr><td><b>" + e(s.public_name) + "</b></td><td>" + e((s.city || "") + (s.uf ? "/" + s.uf : "")) + "</td><td>" + (ph ? '<a href="https://wa.me/' + (ph.length <= 11 ? "55" : "") + ph + '" target="_blank" rel="noopener">' + e(p.phone) + "</a>" : "—") + '</td><td class="hide">' + e(new Date(s.created_at).toLocaleDateString("pt-BR")) + "</td></tr>";
+        }).join("") + "</tbody></table>" : '<div class="empty">Todos os aprovados já conectaram. 🎉</div>');
+    }
+    main.innerHTML = html;
+  }
+
   function screenThemes() {
     var html = '<div class="bar"><h1 class="grow">Temas</h1></div><form class="bar" id="add"><input id="nt" maxlength="40" placeholder="Novo tema (ex.: Atendimento ao cliente)" style="flex:1;max-width:420px"><button>Incluir tema</button></form>' +
       '<div class="scroll"><table><thead><tr><th>Tema</th><th>Palestrantes</th><th>Situação</th><th></th></tr></thead><tbody>' + data.categories.map(function (c) {
@@ -1234,7 +1307,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
 
   function render() {
     document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
-    ({ palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenPayments, empresas: screenCompanies, temas: screenThemes, boasvindas: screenWelcome, gastos: screenGastos, alertas: screenAlerts, certificados: screenCerts })[tab]();
+    ({ indicadores: screenIndicators, palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenPayments, empresas: screenCompanies, temas: screenThemes, boasvindas: screenWelcome, gastos: screenGastos, alertas: screenAlerts, certificados: screenCerts })[tab]();
   }
 
   function start(session) {

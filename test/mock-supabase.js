@@ -46,7 +46,8 @@
     try { session ? sessionStorage.setItem("__mock_session", JSON.stringify(session)) : sessionStorage.removeItem("__mock_session"); } catch (x) {}
   }
   function uid() { return "d0000000-0000-4000-8000-" + String(Math.floor(Math.random() * 1e12)).padStart(12, "0"); }
-  var pkeys = { categories: "name", speaker_documents: "speaker_id" };
+  var pkeys = { categories: "name", speaker_documents: "speaker_id", speaker_private: "speaker_id" };
+  db.speaker_private = db.speaker_private || [{ speaker_id: "a0000000-0000-4000-8000-000000000001", gender: "feminino", gender_source: "estimado" }, { speaker_id: "a0000000-0000-4000-8000-000000000002", gender: "masculino", gender_source: "informado" }];
 
   function Q(table) {
     this.t = table; this.f = []; this.op = "select"; this.ord = null; this.lim = null; this.mode = null; this.payload = null; this.sel = "*";
@@ -127,6 +128,7 @@
             return { data: [{ company_contact: c.name, company_phone: c.phone, company_email: c.email, speaker_contact: s.name, speaker_phone: s.phone, speaker_email: s.email }], error: null };
           }
           if (fn === "partner_logos") return { data: window.__partners || db.companies.filter(function (c) { return c.logo_consent && c.logo_status === "approved" && c.logo_url; }).map(function (c) { return { company_name: c.company_name, logo_url: c.logo_url }; }), error: null };
+          if (fn === "mp_connected_ids") return { data: window.__mpConnected || ["a0000000-0000-4000-8000-000000000001"], error: null };
           if (fn === "mp_connected") return { data: (window.__mpConnected || ["a0000000-0000-4000-8000-000000000001"]).indexOf(args.sid) > -1, error: null };
           return { data: null, error: { message: "rpc desconhecida" } };
         });

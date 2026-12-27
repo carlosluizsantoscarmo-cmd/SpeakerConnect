@@ -418,6 +418,7 @@
       [(s.categories || []).length > 0, "Pelo menos um tema"], [!!(s.city && s.uf), "Cidade e estado"], [!!s.fee_from_cents, "Valor de referência"],
       [docOk(myDoc), "Documento de identidade (frente e verso)"], [!!(myDoc && myDoc.terms_version), "Termo do palestrante aceito"]
     ];
+    if (!isAbroad(s)) items.push([mpConn === true, "Conta do Mercado Pago conectada"]);
     return '<ul class="steps">' + items.map(function (i) { return '<li class="' + (i[0] ? "done" : "") + '"><span class="dot">' + (i[0] ? icon("check", 14) : "") + "</span>" + e(i[1]) + "</li>"; }).join("") + "</ul>";
   }
   // Termo atualizado: quem aceitou uma versão anterior vê um aviso para aceitar a nova.
@@ -466,6 +467,25 @@
   }
   function seloOk(s) { return seloReq(s).every(function (x) { return x[0]; }); }
   function seloList(s) { return '<ul class="small" style="margin:0 0 12px;padding-left:0;list-style:none">' + seloReq(s).map(function (x) { return "<li>" + (x[0] ? "✅ " : "⬜ ") + e(x[1]) + "</li>"; }).join("") + "</ul>"; }
+  // ---------- gênero (privado: só a equipe vê, para os indicadores) ----------
+  var myGender = null;
+  var GENDERS = [["feminino", "Feminino"], ["masculino", "Masculino"], ["outro", "Outro"], ["nao_informar", "Prefiro não informar"]];
+  function loadGender() {
+    if (!profile || profile.role !== "speaker") return Promise.resolve(null);
+    return sb.from("speaker_private").select("gender,gender_source").eq("speaker_id", user.id).maybeSingle()
+      .then(function (r) { myGender = !r.error && r.data ? r.data : null; return myGender; }).catch(function () { return null; });
+  }
+  function genderCard() {
+    var g = myGender && myGender.gender_source === "informado" ? myGender.gender : "";
+    return '<div class="card"><label for="gd" style="margin-top:0">Gênero <span class="opt">(opcional)</span></label><select id="gd"><option value="">Selecione</option>' +
+      GENDERS.map(function (o) { return '<option value="' + o[0] + '"' + (g === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
+      '</select><p class="hint">Não aparece no seu perfil. Usamos só em números gerais da plataforma.</p></div>';
+  }
+  function saveGender() {
+    var el = $("gd"); if (!el || !el.value) return Promise.resolve();
+    if (myGender && myGender.gender === el.value && myGender.gender_source === "informado") return Promise.resolve();
+    return sb.from("speaker_private").upsert({ speaker_id: user.id, gender: el.value }).then(function (r) { if (!r.error) myGender = { gender: el.value, gender_source: "informado" }; }).catch(function () {});
+  }
   // ---------- recebimento pelo Mercado Pago (Split) ----------
   function loadMpConn() {
     if (!profile || profile.role !== "speaker") return Promise.resolve(null);
@@ -611,7 +631,7 @@
       if (profile.role === "company" && companyMissing().length) html += '<div class="card" style="border:2px solid var(--spot)"><h3>Complete o cadastro da empresa</h3><p class="muted small" style="margin:6px 0 12px">Falta: <b>' + e(companyMissing().join(", ")) + '</b>. Você pode pedir orçamentos agora; esses dados só são exigidos na hora de fechar e pagar.</p><a class="btn full ghost" href="#/conta">Completar cadastro</a></div>';
       if (profile.role === "speaker") {
         html += speakerStatusCard();
-        if (me && me.status !== "draft" && me.status !== "rejected") html += mpCard();
+        if (me) html += mpCard();
         var todo = qs.filter(function (q) { return q.status === "requested"; });
         html += "<h2>" + (todo.length ? "Pedidos para responder" : "Pedidos recentes") + "</h2>";
         var list = todo.length ? todo : qs.slice(0, 5);
@@ -1141,7 +1161,7 @@
     stopTimer();
     var head = topbar("Meu perfil público");
     if (profile.role !== "speaker") { go("#/conta"); return; }
-    loadCats().then(function () {
+    Promise.all([loadCats(), loadMpConn(), loadGender()]).then(function () {
       var s = me || {};
       var status = { draft: ["Rascunho", "warn"], pending: ["Em análise", "warn"], approved: ["Publicado", "ok"], rejected: ["Precisa de ajustes", "err"], suspended: ["Suspenso", "err"] }[s.status] || ["", ""];
       var html = '<p style="margin:0 0 12px"><span class="pill ' + status[1] + '">' + status[0] + "</span>" + (s.status === "approved" ? ' <a class="small" href="/palestrante?id=' + e(s.id) + '">Ver página</a>' : "") + "</p>" + scoreBar(s) +
@@ -1167,6 +1187,8 @@
         '<p class="hint">Para sua segurança e a da empresa, o perfil não mostra telefone, e-mail, redes sociais nem links. Os contatos são liberados depois do pagamento.</p></div>' +
         docCard() + sigCard() +
         (!profile.phone ? '<div class="card"><label for="wph" style="margin-top:0">Seu WhatsApp <span class="opt">(com DDD)</span></label><input id="wph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"><p class="hint">Obrigatório para enviar para análise. Não aparece no perfil: só a equipe e a empresa que contratar você veem.</p></div>' : "") +
+        genderCard() +
+        ((s.status === "draft" || s.status === "rejected") && !mpConn && !isAbroad(s) ? '<div id="mpbox">' + mpCard() + "</div>" : "") +
         '<div id="msg" role="alert"></div><button class="full" id="save">' + (s.status === "draft" || s.status === "rejected" ? "Salvar rascunho" : "Salvar") + '</button>' +
         (s.status === "draft" || s.status === "rejected" ? '<button class="full spot" type="button" id="submit">Salvar e enviar para análise</button>' : "") +
         "</form>";
@@ -1210,7 +1232,7 @@
           });
         }).catch(function (err) { toast(friendly(err)); });
       };
-      bindDoc(); bindSig();
+      bindDoc(); bindSig(); bindMp();
       function collect() {
         var catsOn = Array.prototype.map.call($("cats").querySelectorAll("input:checked"), function (i) { return i.value; });
         var formats = [];
@@ -1234,6 +1256,7 @@
         var wph = $("wph") ? val("wph").replace(/\D/g, "") : "";
         if (!c.error && wph && (wph.length < 10 || wph.length > 13)) c.error = "Confira o WhatsApp. Use o DDD.";
         if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
+        if (!c.error && sendReview && !mpConn && !ABROAD[c.data.uf]) c.error = "Conecte sua conta do Mercado Pago antes de enviar para análise. É por ela que as empresas pagam quando contratam você.";
         if (!c.error && sendReview && nameIssue(profile.name, true)) c.error = "Antes de enviar, corrija o nome da sua conta em Minha conta: " + nameIssue(profile.name, true);
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
@@ -1244,6 +1267,7 @@
         busy(btn, true, "Salvando…");
         (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {
         if (pr.error) { busy(btn, false); $("msg").innerHTML = '<div class="err">' + e(friendly(pr.error)) + "</div>"; return; }
+        saveGender();
         sb.from("speakers").update(c.data).eq("id", user.id).select("*").single().then(function (r) {
           busy(btn, false);
           if (r.error) { var bt = [c.data.public_name, c.data.headline, c.data.bio, c.data.topics].filter(Boolean).join("\n"); logBlocked(r.error, "perfil", bt); $("msg").innerHTML = '<div class="err">' + e(blockedMsg(r.error, bt, false)) + "</div>"; return; }
@@ -1344,7 +1368,7 @@
     shell(html, "conta", head);
     bindSelo();
     var back = hashParts().q.get("mp");
-    if (back === "ok") toast("Conta do Mercado Pago conectada.");
+    if (back === "ok") toast(me && (me.status === "draft" || me.status === "rejected") ? "Conta do Mercado Pago conectada. Agora é só enviar seu perfil para análise em Meu perfil." : "Conta do Mercado Pago conectada.");
     if (back === "erro") toast("Não foi possível conectar a conta. Tente de novo.");
     if (profile.role === "speaker") loadMpConn().then(function () { var bx = $("mpbox"); if (bx) { bx.innerHTML = mpCard(); bindMp(); } });
     if ($("pkcard")) bindPasskeyCard();
