@@ -35,6 +35,8 @@
   function avatar(name, photo) { return '<span class="av" aria-hidden="true">' + (/^https:\/\//.test(photo || "") ? '<img src="' + e(photo) + '" alt="">' : e(initials(name))) + "</span>"; }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
   function go(h) { if (location.hash === h) route(); else location.hash = h; }
+  // Renovação liberada nos 30 dias antes de vencer (o servidor confere a mesma regra).
+  function seloRenewable(s) { return !!(s && s.verified_until && s.verified_until !== "infinity" && new Date(s.verified_until) - Date.now() <= 30 * 864e5 && new Date(s.verified_until) > new Date()); }
   function isVerified(s) { return !!(s && s.verified_until && (s.verified_until === "infinity" || new Date(s.verified_until) > new Date())); }
   function busy(btn, on, label) { if (!btn) return; btn.disabled = on; if (on) { btn._t = btn.textContent; btn.textContent = label || "Aguarde…"; } else if (btn._t) btn.textContent = btn._t; }
   function friendly(err) {
@@ -460,7 +462,9 @@
     var s = me || {};
     if (isVerified(s)) {
       var until = s.verified_until === "infinity" ? "sem data para vencer" : "válido até " + new Date(s.verified_until).toLocaleDateString("pt-BR");
-      return '<div class="card"><span class="pill ok">Palestrante verificado</span><p class="muted small" style="margin:8px 0 0">Selo ativo, ' + e(until) + ".</p></div>";
+      var soon = seloRenewable(s);
+      return '<div class="card"><span class="pill ok">Palestrante verificado</span><p class="muted small" style="margin:8px 0 0">Selo ativo, ' + e(until) + "." + (soon ? " Renove agora e some mais um ano a partir do vencimento, sem perder nenhum dia." : "") + "</p>" +
+        (soon ? '<button class="full spot" id="selo" type="button" style="margin-top:12px">Renovar o selo</button><div id="selomsg" role="alert"></div>' : "") + "</div>";
     }
     var ok = seloOk(s);
     return '<div class="card"><h3>Selo de palestrante verificado</h3><p class="muted small" style="margin:4px 0 8px">Para perfis completos e conferidos pela equipe. Com o selo, você aparece primeiro na busca e ganha a marca de verificado.' + (C.verifiedPrice ? " " + e(C.verifiedPrice) + "." : "") + "</p>" + seloList(s) +
@@ -605,7 +609,7 @@
     stopTimer(); stopPay();
     var head = topbar("Selo de verificado", "#/conta");
     if (profile.role !== "speaker") { go("#/"); return; }
-    if (isVerified(me)) { shell(seloCard(), "conta", head); return; }
+    if (isVerified(me) && !seloRenewable(me)) { shell(seloCard(), "conta", head); return; }
     if (!me || me.status !== "approved") { shell('<div class="card"><h3>Primeiro, a aprovação</h3><p class="muted small" style="margin:6px 0 0">O selo pode ser ativado depois que a equipe aprovar seu perfil.</p></div>', "conta", head); return; }
     if (!seloOk(me)) { shell(seloCard(), "conta", head); return; }
     shell('<div class="card dark"><span class="pill ok">Palestrante verificado</span><h3 style="margin-top:12px">Apareça primeiro e ganhe a marca de verificado</h3><p class="muted small" style="margin:6px 0 0">' + e(C.verifiedPrice || "") + '. Você pode desistir em até 7 dias e receber o valor de volta.</p></div>' +

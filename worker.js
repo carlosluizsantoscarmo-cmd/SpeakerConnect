@@ -1355,6 +1355,25 @@ export async function profileReminders(env, now = Date.now()) {
   return sent;
 }
 
+// ---------- lembrete de renovação do selo (30 e 7 dias antes de vencer; o cron roda 1x por dia) ----------
+export async function seloRenewalReminders(env, now = Date.now()) {
+  if (!configured(env) || !env.RESEND_API_KEY) return 0;
+  const from = new Date(now + 6 * DAY).toISOString(), to = new Date(now + 31 * DAY).toISOString();
+  const rows = await sb(env, `/rest/v1/speakers?status=eq.approved&verified_until=gte.${from}&verified_until=lte.${to}&select=id,public_name,verified_until&limit=200`);
+  let sent = 0;
+  for (const s of Array.isArray(rows) ? rows : []) {
+    if (!UUID.test(s.id || "") || s.verified_until === "infinity") continue;
+    const left = Math.ceil((Date.parse(s.verified_until) - now) / DAY);
+    if (left !== 30 && left !== 7) continue;
+    const p = await one(env, `/rest/v1/profiles?id=eq.${s.id}&select=name,email`).catch(() => null);
+    if (!p || !p.email) continue;
+    const nome = first(p.name || s.public_name) || "tudo bem";
+    if (await sendMail(env, { to: p.email, subject: left === 7 ? "Seu selo de palestrante verificado vence em 7 dias" : "Seu selo de palestrante verificado vence em 30 dias",
+      text: `Olá, ${nome}!\n\nSeu selo de palestrante verificado no ${BRAND} vence em ${fmtDay(Date.parse(s.verified_until))}.\n\nCom ele, seu perfil aparece primeiro na busca e mostra a marca de verificado para as empresas. Para manter, é só renovar no app, em Início, no quadro do selo:\n${siteBase(env)}/app/\n\nA renovação soma mais um ano a partir da data de vencimento, então você não perde nenhum dia.\n\nPrecisa de ajuda? É só responder este e-mail.` })) sent++;
+  }
+  return sent;
+}
+
 // ---------- exclusão de rascunhos vencidos (10 dias sem enviar para análise) ----------
 // Só apaga conta de palestrante em rascunho, sem nenhum pedido ou pagamento. Até 20 por dia. Avisa a equipe com a lista.
 export async function purgeStaleDrafts(env, now = Date.now()) {
@@ -1879,6 +1898,8 @@ export default {
         .catch((e) => console.error("lembretes de perfil falharam:", e && e.message)),
       balanceReminders(env).then((n) => console.log("lembretes de saldo enviados:", n))
         .catch((e) => console.error("lembretes de saldo falharam:", e && e.message)),
+      seloRenewalReminders(env).then((n) => console.log("lembretes de renovação do selo:", n))
+        .catch((e) => console.error("lembretes do selo falharam:", e && e.message)),
       purgeStaleDrafts(env).then((n) => console.log("rascunhos vencidos excluídos:", n))
         .catch((e) => console.error("exclusão de rascunhos falhou:", e && e.message)),
     ]));

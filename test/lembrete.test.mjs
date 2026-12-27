@@ -124,3 +124,20 @@ test("exclui só rascunho vencido, de palestrante, sem pedidos", async () => {
   assert.ok(!dels.some((u) => u.includes(B) || u.includes(C)));
   assert.equal(mails.length, 1);
 });
+
+test("selo: lembra a renovação só com 30 e 7 dias para vencer", async () => {
+  const { seloRenewalReminders } = await import("../worker.js");
+  const T = Date.parse("2027-11-27T12:00:00Z"), mails = [];
+  const at = (d) => new Date(T + d * 864e5 - 3600e3).toISOString();
+  globalThis.fetch = async (u, init = {}) => {
+    u = String(u);
+    if (u.startsWith("https://api.resend.com")) { mails.push(JSON.parse(init.body)); return new Response("{}"); }
+    if (u.includes("/rest/v1/speakers?status=eq.approved")) return Response.json([{ id: A, public_name: "Ana", verified_until: at(30) }, { id: B, public_name: "Bruno", verified_until: at(7) }, { id: C, public_name: "Caio", verified_until: at(12) }]);
+    if (u.includes("/rest/v1/profiles")) { const id = u.match(/id=eq\.([0-9a-f-]+)/)[1]; return Response.json([{ name: id === A ? "Ana" : "Bruno", email: id + "@x.com" }]); }
+    return new Response("[]");
+  };
+  const env = { SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "srv", RESEND_API_KEY: "re_x" };
+  assert.equal(await seloRenewalReminders(env, T), 2);
+  assert.match(mails[0].subject, /30 dias/);
+  assert.match(mails[1].subject, /7 dias/);
+});
