@@ -110,7 +110,6 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
     <button data-t="certificados">Certificados</button>
     <button data-t="temas">Temas</button>
     <button data-t="boasvindas">Boas-vindas</button>
-    <button data-t="gastos">Gastos<span class="n" id="n-gas" hidden></span></button>
     <button data-t="alertas">Alertas<span class="n" id="n-al" hidden></span></button>
   </nav>
   <span class="who" id="who"></span>
@@ -267,7 +266,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         data.expenses = (x.error ? [] : x.data || []).concat(data.expenses.filter(notAuto));
       }) : null;
       var gd = dueBills().filter(function (b) { return !b.paid && b.late; }).length + data.expenses.filter(function (x) { return x.amount_cents == null; }).length;
-      $("n-gas").hidden = !gd; $("n-gas").textContent = gd;
+      data.gastosAlert = gd;
       var nl = data.leads.filter(function (l) { return l.status === "new"; }).length;
       $("n-lead").hidden = !nl; $("n-lead").textContent = nl;
       data.prof = {}; data.profiles.forEach(function (p) { data.prof[p.id] = p; });
@@ -279,6 +278,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       $("n-pend").hidden = !pend; $("n-pend").textContent = pend;
       var ped = data.quotes.filter(function (q) { return q.status === "requested"; }).length; // aguardando proposta do palestrante
       $("n-ped").hidden = !ped; $("n-ped").textContent = ped;
+      rep += data.gastosAlert || 0;
       $("n-rep").hidden = !rep; $("n-rep").textContent = rep;
       var al = data.attempts.filter(function (a) { return Date.now() - new Date(a.created_at) < 7 * 864e5; }).length;
       $("n-al").hidden = !al; $("n-al").textContent = al;
@@ -574,6 +574,54 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
 
   // ---------- pagamentos ----------
   var PST = { paid: ["Pago", "ok"], pending: ["Pendente", "warn"], in_process: ["Em análise", "warn"], rejected: ["Recusado", "err"], cancelled: ["Cancelado", "err"], refunded: ["Reembolsado", "err"], charged_back: ["Contestado", "err"] };
+  // ---------- financeiro: resumo (entradas x saídas), recebimentos e gastos ----------
+  var finTab = "resumo";
+  function screenFinance() {
+    ({ resumo: screenFinSummary, recebimentos: screenPayments, gastos: screenGastos })[finTab]();
+    var n = data.gastosAlert || 0;
+    var nav = '<div class="bar" style="gap:8px;margin-bottom:14px">' + [["resumo", "Entradas x Saídas"], ["recebimentos", "Recebimentos"], ["gastos", "Gastos" + (n ? ' <span class="pill warn">' + n + "</span>" : "")]].map(function (t) {
+      return '<button type="button" data-fin="' + t[0] + '" class="' + (finTab === t[0] ? "" : "ghost") + '">' + t[1] + "</button>";
+    }).join("") + "</div>";
+    main.insertAdjacentHTML("afterbegin", nav);
+    main.querySelectorAll("[data-fin]").forEach(function (b) { b.onclick = function () { finTab = b.getAttribute("data-fin"); screenFinance(); window.scrollTo(0, 0); }; });
+  }
+  function screenFinSummary() {
+    var t = today(), m0 = t.slice(0, 7);
+    var inc = {}, out = {}, incC = {}, incS = {};
+    (data.payments || []).filter(function (x) { return x.status === "paid" && x.paid_at; }).forEach(function (x) {
+      var m = String(x.paid_at).slice(0, 7), v = x.kind === "verified" ? (x.amount_cents || 0) : (x.commission_cents || 0);
+      inc[m] = (inc[m] || 0) + v;
+      if (x.kind === "verified") incS[m] = (incS[m] || 0) + v; else incC[m] = (incC[m] || 0) + v;
+    });
+    var X = data.gastosOff ? [] : (data.expenses || []);
+    X.filter(function (x) { return x.spent_on && x.amount_cents != null; }).forEach(function (x) { var m = String(x.spent_on).slice(0, 7); out[m] = (out[m] || 0) + x.amount_cents; });
+    var noDate = X.filter(function (x) { return !x.spent_on || x.amount_cents == null; }).length;
+    var months = Object.keys(inc).concat(Object.keys(out), [m0]).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+    var tot = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); };
+    var TI = tot(inc), TO = tot(out), mi = inc[m0] || 0, mo = out[m0] || 0;
+    var cls = function (v) { return v < 0 ? "s-err" : ""; };
+    var nome = function (m) { var p = m.split("-"); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); };
+    var html = '<div class="bar"><h1 class="grow">Entradas x Saídas</h1><button class="ghost" id="fcsv">Baixar planilha</button></div>' +
+      '<div class="stats">' +
+      '<div class="stat"><b>' + brl(mi) + "</b><span>Entradas este mês</span></div>" +
+      '<div class="stat"><b>' + brl(mo) + "</b><span>Saídas este mês</span></div>" +
+      '<div class="stat ' + cls(mi - mo) + '"><b>' + brl(mi - mo) + "</b><span>Resultado do mês</span></div>" +
+      '<div class="stat"><b>' + brl(TI) + "</b><span>Entradas desde o início (comissões + selos)</span></div>" +
+      '<div class="stat"><b>' + brl(TO) + "</b><span>Saídas desde o início (gastos)</span></div>" +
+      '<div class="stat ' + cls(TI - TO) + '"><b>' + brl(TI - TO) + "</b><span>Resultado acumulado</span></div>" +
+      "</div>";
+    var acc = 0, rows = months.map(function (m) { var r = (inc[m] || 0) - (out[m] || 0); acc += r; return { m: m, c: incC[m] || 0, s: incS[m] || 0, i: inc[m] || 0, o: out[m] || 0, r: r, a: acc }; });
+    html += '<h2 class="mo">Mês a mês</h2><div class="scroll"><table><thead><tr><th>Mês</th><th>Comissões</th><th>Selos</th><th>Entradas</th><th>Saídas</th><th>Resultado</th><th class="hide">Acumulado</th></tr></thead><tbody>' +
+      rows.slice().reverse().map(function (r) {
+        var col = function (v) { return '<b style="color:' + (v < 0 ? "var(--err)" : v > 0 ? "var(--ok)" : "inherit") + '">' + brl(v) + "</b>"; };
+        return "<tr><td><b>" + e(nome(r.m)) + "</b></td><td>" + brl(r.c) + "</td><td>" + brl(r.s) + "</td><td>" + brl(r.i) + "</td><td>" + brl(r.o) + "</td><td>" + col(r.r) + '</td><td class="hide">' + col(r.a) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<p style="color:var(--mut);font-size:13.5px;margin-top:12px">Entradas: comissões das contratações pagas e selos vendidos (o valor das palestras vai direto para o palestrante e não entra aqui). Saídas: gastos lançados na aba Gastos, pela data do pagamento. Não inclui as taxas do Mercado Pago.' +
+      (noDate ? " " + noDate + " gasto(s) sem data ou sem valor ficaram de fora: complete na aba Gastos." : "") + (data.gastosOff ? " O controle de gastos ainda não está ativo." : "") + "</p>";
+    main.innerHTML = html;
+    $("fcsv").onclick = function () { csv(rows, [["mes", function (r) { return r.m; }], ["comissoes", function (r) { return money(r.c); }], ["selos", function (r) { return money(r.s); }], ["entradas", function (r) { return money(r.i); }], ["saidas", function (r) { return money(r.o); }], ["resultado", function (r) { return money(r.r); }], ["acumulado", function (r) { return money(r.a); }]], "entradas-saidas-speakerconnect.csv"); };
+  }
+
   function screenPayments() {
     var p = data.payments, paid = p.filter(function (x) { return x.status === "paid"; });
     var sum = function (arr, k) { return arr.reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
@@ -1310,7 +1358,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
 
   function render() {
     document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
-    ({ indicadores: screenIndicators, palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenPayments, empresas: screenCompanies, temas: screenThemes, boasvindas: screenWelcome, gastos: screenGastos, alertas: screenAlerts, certificados: screenCerts })[tab]();
+    ({ indicadores: screenIndicators, palestrantes: screenSpeakers, indicacoes: screenLeads, pedidos: screenQuotes, agenda: screenAgenda, pagamentos: screenFinance, empresas: screenCompanies, temas: screenThemes, boasvindas: screenWelcome, alertas: screenAlerts, certificados: screenCerts })[tab]();
   }
 
   function start(session) {
