@@ -1260,6 +1260,7 @@
                   city: val("ci") || null, uf: val("uf") || null, fee_from_cents: fee || null, video_url: https(val("vd")), invoice: val("nf") || null }
         };
       }
+      var nameOk = false;
       function save(sendReview) {
         var c = collect(), btn = sendReview ? $("submit") : $("save");
         $("msg").innerHTML = "";
@@ -1276,7 +1277,7 @@
         if (sendReview) c.data.status = "pending";
         busy(btn, true, sendReview ? "Conferindo documento…" : "Salvando…");
         (sendReview ? docCheck() : Promise.resolve({ ok: true })).then(function (dc) {
-        if (dc && dc.ok === true && dc.nome_confere === false) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>O nome do documento não confere com o nome da sua conta.</b> Em <a href="#/conta">Minha conta</a>, coloque seu nome completo exatamente como está no documento e envie de novo. Se o nome já está certo, fale com a gente no WhatsApp (27) 99613-3207.</div>'; return; }
+        if (dc && dc.ok === true && dc.nome_confere === false && !nameOk) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>Não conseguimos confirmar que o nome do documento é o mesmo da sua conta.</b> Confira em <a href="#/conta">Minha conta</a> se o nome está completo, igual ao documento. Se já está certo, pode enviar assim mesmo: a equipe confere o documento antes de aprovar.<p style="margin:10px 0 0"><button class="btn sm" id="nameok" type="button">Meu nome está certo, enviar para análise</button></p></div>'; $("nameok").onclick = function () { nameOk = true; save(true); }; return; }
         if (dc && dc.ok === false) { busy(btn, false); $("msg").innerHTML = '<div class="err"><b>Confira o documento:</b> ' + e(dc.motivo || "o arquivo não parece um documento de identidade legível.") + " Envie uma foto nítida do RG, CNH, RNE ou passaporte no quadro Documento e tente de novo.</div>"; return; }
         busy(btn, true, "Salvando…");
         (wph ? sb.from("profiles").update({ phone: wph }).eq("id", user.id).then(function (r) { if (!r.error) profile.phone = wph; return r; }) : Promise.resolve({})).then(function (pr) {

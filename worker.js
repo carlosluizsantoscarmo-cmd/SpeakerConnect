@@ -1827,7 +1827,7 @@ const DOC_CHECK = `Você confere arquivos enviados como documento de identifica�
 Diga apenas se o arquivo é um documento oficial de identificação com foto (RG, CNH, RNE/CRNM, passaporte ou carteira de conselho profissional) e se está legível.
 Não transcreva números, datas ou outros dados pessoais. Não descreva a pessoa.
 Responda só com JSON: {"documento": true|false, "tipo": "RG"|"CNH"|"RNE"|"Passaporte"|"Conselho"|"outro"|"nenhum", "legivel": true|false, "lados": "frente"|"verso"|"frente e verso"|"indefinido", "nome_confere": true|false|null, "motivo": "frase curta em português, para o palestrante, dizendo o que está errado ou 'ok'"}.
-nome_confere: compare só se o nome no documento parece o mesmo nome informado; null se não der para ler.`;
+nome_confere: compare só se o nome no documento parece o mesmo nome informado. Ignore maiúsculas e minúsculas, acentos, "de", "da", "dos" e abreviações. Responda false só se for claramente o nome de outra pessoa; se não achar ou não der para ler o nome, responda null.`;
 async function docFile(env, path) {
   if (!path || !/^[0-9a-f-]{36}\/[\w.-]+$/i.test(path)) return null;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
