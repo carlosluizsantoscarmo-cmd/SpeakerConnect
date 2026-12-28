@@ -1379,6 +1379,35 @@ export async function seloRenewalReminders(env, now = Date.now()) {
   return sent;
 }
 
+// ---------- convite ao selo: 3 dias depois da aprovação, uma vez só ----------
+export function seloMissing(sp) {
+  return [!sp.video_url && "um vídeo de apresentação (YouTube ou Vimeo)", !sp.invoice && "a informação de como você emite nota fiscal",
+    !String(sp.topics || "").trim() && "a lista de palestras"].filter(Boolean);
+}
+export function seloNudgeMail(env, sp, p) {
+  const falta = seloMissing(sp), nome = first(p.name || sp.public_name) || "tudo bem";
+  const meio = falta.length
+    ? "Para ativar, falta pouco no seu perfil:\n" + falta.map((x) => "• " + x).join("\n") + "\n\nDepois é só ativar o selo no app, na tela Início."
+    : "Seu perfil já cumpre todos os critérios. É só ativar o selo no app, na tela Início.";
+  return { to: p.email, subject: "Seu perfil está no ar: veja como ganhar mais destaque",
+    text: `Olá, ${nome}!\n\nSeu perfil já está publicado no ${BRAND} e as empresas encontram você no site.\n\nSe quiser mais destaque, existe o selo de palestrante verificado: com ele, seu perfil aparece primeiro na busca e mostra a marca de verificado para as empresas.\n\n${meio}\n\n${siteBase(env)}/app/\n\nQualquer dúvida, é só responder este e-mail.` };
+}
+export async function seloNudges(env, now = Date.now()) {
+  if (!configured(env) || !env.RESEND_API_KEY) return 0;
+  const from = new Date(now - 10 * DAY).toISOString(), to = new Date(now - 3 * DAY).toISOString();
+  const rows = await sb(env, `/rest/v1/speakers?status=eq.approved&selo_nudge_at=is.null&approved_at=gte.${from}&approved_at=lte.${to}&select=id,public_name,verified_until,video_url,invoice,topics&limit=100`);
+  let sent = 0;
+  for (const sp of Array.isArray(rows) ? rows : []) {
+    if (!UUID.test(sp.id || "")) continue;
+    const ativo = sp.verified_until && (sp.verified_until === "infinity" || Date.parse(sp.verified_until) > now);
+    await sb(env, `/rest/v1/speakers?id=eq.${sp.id}`, { method: "PATCH", body: { selo_nudge_at: new Date(now).toISOString() } });
+    if (ativo) continue;
+    const p = await one(env, `/rest/v1/profiles?id=eq.${sp.id}&select=name,email`).catch(() => null);
+    if (p && p.email && (await sendMail(env, seloNudgeMail(env, sp, p)))) sent++;
+  }
+  return sent;
+}
+
 // ---------- exclusão de rascunhos vencidos (10 dias sem enviar para análise) ----------
 // Só apaga conta de palestrante em rascunho, sem nenhum pedido ou pagamento. Até 20 por dia. Avisa a equipe com a lista.
 export async function purgeStaleDrafts(env, now = Date.now()) {
@@ -1903,6 +1932,8 @@ export default {
         .catch((e) => console.error("lembretes de perfil falharam:", e && e.message)),
       balanceReminders(env).then((n) => console.log("lembretes de saldo enviados:", n))
         .catch((e) => console.error("lembretes de saldo falharam:", e && e.message)),
+      seloNudges(env).then((n) => console.log("convites ao selo enviados:", n))
+        .catch((e) => console.error("convites ao selo falharam:", e && e.message)),
       seloRenewalReminders(env).then((n) => console.log("lembretes de renovação do selo:", n))
         .catch((e) => console.error("lembretes do selo falharam:", e && e.message)),
       purgeStaleDrafts(env).then((n) => console.log("rascunhos vencidos excluídos:", n))
