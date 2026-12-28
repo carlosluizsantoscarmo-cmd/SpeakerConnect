@@ -348,6 +348,7 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         (s.status === "approved" ? '<a class="btn ghost" style="padding:6px 12px;font-size:13px;color:var(--ink)" href="/palestrante.html?id=' + s.id + '" target="_blank">Ver página</a><button class="bad" data-a="suspend" data-id="' + s.id + '">Suspender</button>' : "") +
         (s.status === "approved" && !verified(s) ? '<button class="ghost" data-a="seal" data-id="' + s.id + '">Dar selo</button>' : "") +
         (verified(s) ? '<button class="ghost" data-a="unseal" data-id="' + s.id + '">Tirar selo</button>' : "") +
+        (data.priv[s.id] && data.priv[s.id].payout_mode === "manual" ? '<span class="pill warn">Repasse por Pix</span><button class="ghost" data-a="mpmode" data-id="' + s.id + '">Voltar a exigir Mercado Pago</button>' : '<button class="ghost" data-a="pixmode" data-id="' + s.id + '" title="Só para casos de acessibilidade, quando o palestrante não consegue validar a conta do Mercado Pago">Liberar repasse por Pix</button>') +
         "</div></td></tr>";
     }).join("") + "</tbody></table></div>";
     main.innerHTML = html;
@@ -398,6 +399,17 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
           .then(function (t) { if (t !== null) up({ status: "approved", review_note: null }, s.public_name + " aprovado."); });
       }
       return up({ status: "approved", review_note: null }, s.public_name + " aprovado. Ele recebe um e-mail.");
+    }
+    if (a === "pixmode" || a === "mpmode") {
+      var manual = a === "pixmode";
+      var go = function () {
+        btn.disabled = true;
+        sb.from("speaker_private").upsert({ speaker_id: id, payout_mode: manual ? "manual" : "mp" }).then(function (r) {
+          if (!fail(r)) { toast(manual ? s.public_name + " liberado para receber por repasse manual (Pix). Ele já pode enviar o perfil para análise." : s.public_name + " volta a precisar do Mercado Pago."); refresh(); } else btn.disabled = false;
+        });
+      };
+      if (!manual) return go();
+      return ask("Liberar repasse por Pix?", "Use só em casos de acessibilidade, quando " + s.public_name + " não consegue validar a conta do Mercado Pago. A empresa paga na conta da SpeakerConnect e a equipe repassa o valor por Pix, já descontada a comissão. Os repasses pendentes aparecem no Financeiro.", null, "Liberar").then(function (t) { if (t !== null) go(); });
     }
     if (a === "doccheck") {
       btn.disabled = true; var t0 = btn.textContent; btn.textContent = "Conferindo…";

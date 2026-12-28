@@ -421,7 +421,7 @@
       [docOk(myDoc), "Documento de identidade (frente e verso)"], [!!(myDoc && myDoc.terms_version), "Termo do palestrante aceito"]
     ];
     items.push([!!(myGender && myGender.gender && myGender.gender_source === "informado"), "Gênero"]);
-    if (!isAbroad(s)) items.push([mpConn === true, "Conta do Mercado Pago conectada"]);
+    if (!isAbroad(s) && !manualPay) items.push([mpConn === true, "Conta do Mercado Pago conectada"]);
     return '<ul class="steps">' + items.map(function (i) { return '<li class="' + (i[0] ? "done" : "") + '"><span class="dot">' + (i[0] ? icon("check", 14) : "") + "</span>" + e(i[1]) + "</li>"; }).join("") + "</ul>";
   }
   // Termo atualizado: quem aceitou uma versão anterior vê um aviso para aceitar a nova.
@@ -478,12 +478,13 @@
   function seloOk(s) { return seloReq(s).every(function (x) { return x[0]; }); }
   function seloList(s) { return '<ul class="small" style="margin:0 0 12px;padding-left:0;list-style:none">' + seloReq(s).map(function (x) { return "<li>" + (x[0] ? "✅ " : "⬜ ") + e(x[1]) + "</li>"; }).join("") + "</ul>"; }
   // ---------- gênero (privado: só a equipe vê, para os indicadores) ----------
-  var myGender = null;
+  var myGender = null, manualPay = false;
+  function payReady() { return mpConn === true || manualPay; }
   var GENDERS = [["feminino", "Feminino"], ["masculino", "Masculino"], ["outro", "Outro"], ["nao_informar", "Prefiro não informar"]];
   function loadGender() {
     if (!profile || profile.role !== "speaker") return Promise.resolve(null);
-    return sb.from("speaker_private").select("gender,gender_source").eq("speaker_id", user.id).maybeSingle()
-      .then(function (r) { myGender = !r.error && r.data ? r.data : null; return myGender; }).catch(function () { return null; });
+    return sb.from("speaker_private").select("gender,gender_source,payout_mode").eq("speaker_id", user.id).maybeSingle()
+      .then(function (r) { myGender = !r.error && r.data ? r.data : null; manualPay = !!(myGender && myGender.payout_mode === "manual"); return myGender; }).catch(function () { return null; });
   }
   function genderCard() {
     var g = myGender && myGender.gender_source === "informado" ? myGender.gender : "";
@@ -503,6 +504,7 @@
   }
   function mpCard() {
     if (isAbroad(me)) return '<div class="card"><h3>Recebimento</h3><p class="muted small" style="margin:4px 0 0">Para palestrantes fora do Brasil, o pagamento da empresa vem para a SpeakerConnect e a equipe faz o repasse para você por transferência internacional, já descontada a comissão de ' + (Number(C.commissionPct) || 0) + '%. Combinamos os detalhes com você a cada contratação.</p></div>';
+    if (manualPay && !mpConn) return '<div class="card"><span class="pill ok">Recebimento ativo: Pix</span><p class="muted small" style="margin:8px 0 0">A empresa paga pela plataforma e a equipe da SpeakerConnect faz o repasse para você por Pix, já descontada a comissão de ' + (Number(C.commissionPct) || 0) + '%. Combinamos os detalhes com você a cada contratação.</p></div>';
     if (mpConn) return '<div class="card"><span class="pill ok">Recebimento ativo</span><p class="muted small" style="margin:8px 0 0">Os pagamentos das empresas caem direto na sua conta do Mercado Pago, já descontada a comissão da plataforma.</p></div>';
     return '<div class="card"><h3>Receba pelo Mercado Pago</h3><p class="muted small" style="margin:4px 0 0">Conecte sua conta para as empresas conseguirem pagar. O valor cai direto para você, já descontada a comissão de ' + (Number(C.commissionPct) || 0) + '%. Se não tiver conta, dá para criar na hora, de graça.</p>' +
       '<p class="muted small" style="margin:8px 0 0"><b>Seu banco é outro (Banco do Brasil, Caixa, Itaú…)?</b> Sem problema: crie a conta grátis no Mercado Pago só para receber e, quando quiser, transfira por Pix para o seu banco, sem custo.</p>' +
@@ -791,7 +793,8 @@
       return Promise.all([
         sb.from("quotes").select("*").eq("id", id).maybeSingle(),
         sb.from("quote_messages").select("*").eq("quote_id", id).order("created_at").limit(300),
-        sp ? loadMpConn() : null
+        sp ? loadMpConn() : null,
+        sp ? loadGender() : null
       ]);
     }
     function render(res) {
@@ -826,7 +829,7 @@
           '<label for="nt">Observações <span class="opt">(o que está incluso)</span></label><textarea id="nt" maxlength="1000">' + e(Q.speaker_note || "") + "</textarea>" +
           '<div id="pmsg" role="alert"></div>' +
           (isAbroad(me) ? '<div class="hint">Você está fora do Brasil: nossa equipe vai falar com você para fechar valor e pagamento desta palestra.</div>' : "") +
-          (isAbroad(me) ? "" : mpConn ? '<button class="full" id="psend">Enviar proposta</button>'
+          (isAbroad(me) ? "" : payReady() ? '<button class="full" id="psend">Enviar proposta</button>'
                   : '<div class="err">Antes de enviar a proposta, conecte sua conta do Mercado Pago. É nela que você recebe o pagamento da empresa.</div><button class="full" id="mpc" type="button">Conectar minha conta do Mercado Pago</button>') +
           '<button class="full danger" type="button" id="pdecl">Não posso atender</button></form>';
       }
@@ -1198,7 +1201,7 @@
         docCard() + sigCard() +
         (!profile.phone ? '<div class="card"><label for="wph" style="margin-top:0">Seu WhatsApp <span class="opt">(com DDD)</span></label><input id="wph" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"><p class="hint">Obrigatório para enviar para análise. Não aparece no perfil: só a equipe e a empresa que contratar você veem.</p></div>' : "") +
         genderCard() +
-        ((s.status === "draft" || s.status === "rejected") && !mpConn && !isAbroad(s) ? '<div id="mpbox">' + mpCard() + "</div>" : "") +
+        ((s.status === "draft" || s.status === "rejected") && !payReady() && !isAbroad(s) ? '<div id="mpbox">' + mpCard() + "</div>" : "") +
         '<div id="msg" role="alert"></div><button class="full" id="save">' + (s.status === "draft" || s.status === "rejected" ? "Salvar rascunho" : "Salvar") + '</button>' +
         (s.status === "draft" || s.status === "rejected" ? '<button class="full spot" type="button" id="submit">Salvar e enviar para análise</button>' : "") +
         "</form>";
@@ -1267,7 +1270,7 @@
         if (!c.error && wph && (wph.length < 10 || wph.length > 13)) c.error = "Confira o WhatsApp. Use o DDD.";
         if (!c.error && sendReview && !profile.phone && !wph) c.error = "Informe seu WhatsApp com DDD antes de enviar para análise.";
         if (!c.error && sendReview && !($("gd") && $("gd").value)) c.error = "Informe seu gênero antes de enviar para análise.";
-        if (!c.error && sendReview && !mpConn && !ABROAD[c.data.uf]) c.error = "Conecte sua conta do Mercado Pago antes de enviar para análise. É por ela que as empresas pagam quando contratam você.";
+        if (!c.error && sendReview && !payReady() && !ABROAD[c.data.uf]) c.error = "Conecte sua conta do Mercado Pago antes de enviar para análise. É por ela que as empresas pagam quando contratam você.";
         if (!c.error && sendReview && nameIssue(profile.name, true)) c.error = "Antes de enviar, corrija o nome da sua conta em Minha conta: " + nameIssue(profile.name, true);
         if (c.error) { $("msg").innerHTML = '<div class="err">' + e(c.error) + "</div>"; return; }
         if (sendReview) c.data.status = "pending";
@@ -1380,7 +1383,7 @@
     var back = hashParts().q.get("mp");
     if (back === "ok") toast(me && (me.status === "draft" || me.status === "rejected") ? "Conta do Mercado Pago conectada. Agora é só enviar seu perfil para análise em Meu perfil." : "Conta do Mercado Pago conectada.");
     if (back === "erro") toast("Não foi possível conectar a conta. Tente de novo.");
-    if (profile.role === "speaker") loadMpConn().then(function () { var bx = $("mpbox"); if (bx) { bx.innerHTML = mpCard(); bindMp(); } });
+    if (profile.role === "speaker") Promise.all([loadMpConn(), loadGender()]).then(function () { var bx = $("mpbox"); if (bx) { bx.innerHTML = mpCard(); bindMp(); } });
     if ($("pkcard")) bindPasskeyCard();
     bindLogo();
     $("f").onsubmit = function (ev) {

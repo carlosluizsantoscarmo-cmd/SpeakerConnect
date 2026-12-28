@@ -341,12 +341,17 @@ async function resolveCharge(env, me, b) {
     if (q.status === "paid" || q.status === "done") return { error: [400, "Este pedido já foi pago."] };
     return { error: [400, "Aceite a proposta antes de pagar."] };
   }
-  const token = await sellerToken(env, q.speaker_id);
+  let token = await sellerToken(env, q.speaker_id), manual = false;
+  if (!token) {
+    // Casos de acessibilidade liberados pela equipe: a empresa paga na conta da plataforma e a equipe repassa por Pix.
+    const priv = await one(env, `/rest/v1/speaker_private?speaker_id=eq.${q.speaker_id}&select=payout_mode`).catch(() => null);
+    if (priv && priv.payout_mode === "manual" && env.MP_ACCESS_TOKEN) { token = env.MP_ACCESS_TOKEN; manual = true; }
+  }
   if (!token) return { error: [409, "O palestrante ainda não conectou a conta do Mercado Pago para receber. Avisamos a equipe; tente de novo mais tarde."], code: "speaker_not_connected" };
-  const acc = await one(env, `/rest/v1/speaker_mp_accounts?speaker_id=eq.${q.speaker_id}&select=mp_user_id,public_key`);
+  const acc = manual ? null : await one(env, `/rest/v1/speaker_mp_accounts?speaker_id=eq.${q.speaker_id}&select=mp_user_id,public_key`);
   const { commission, payout } = split(plan.cents, env.COMMISSION_PCT);
   const prefix = plan.stage === "deposit" ? "Sinal da palestra" : plan.stage === "balance" ? "Saldo da palestra" : "Palestra";
-  return { kind: "quote", cents: plan.cents, fee: commission, payout, token, publicKey: (acc && acc.public_key) || env.MP_PUBLIC_KEY, split: true, stage: plan.stage,
+  return { kind: "quote", cents: plan.cents, fee: manual ? 0 : commission, commission, payout, token, publicKey: (acc && acc.public_key) || env.MP_PUBLIC_KEY, split: !manual, stage: plan.stage,
     title: `${prefix}: ${line(q.title, 50)} - ${line(q.speaker_name, 40)}`, match: `kind=eq.quote&quote_id=eq.${q.id}&stage=eq.${plan.stage}`,
     row: { quote_id: q.id, speaker_id: q.speaker_id, mp_seller_id: acc ? acc.mp_user_id : null, stage: plan.stage } };
 }
@@ -392,7 +397,7 @@ async function pagarPost({ request, env, ctx }) {
   }
 
   const rows = await sb(env, "/rest/v1/payments", { method: "POST", prefer: "return=representation", body: {
-    kind: c.kind, user_id: me.id, description: c.title, amount_cents: c.cents, commission_cents: c.fee, payout_cents: c.payout,
+    kind: c.kind, user_id: me.id, description: c.title, amount_cents: c.cents, commission_cents: c.commission != null ? c.commission : c.fee, payout_cents: c.payout,
     payer_name: me.profile.name, payer_email: me.email, split: c.split, method: b.method, ...c.row } });
   const pay = rows[0];
   const nm = String(me.profile.name || "").trim().split(/\s+/).filter(Boolean);
@@ -1331,7 +1336,7 @@ export async function profileReminders(env, now = Date.now()) {
   const [docs, profs, privs, mps] = await Promise.all([
     sb(env, `/rest/v1/speaker_documents?speaker_id=in.(${ids})&select=speaker_id,front_path,terms_version`),
     sb(env, `/rest/v1/profiles?id=in.(${ids})&select=id,name,email`),
-    sb(env, `/rest/v1/speaker_private?speaker_id=in.(${ids})&select=speaker_id,gender,gender_source`).catch(() => null),
+    sb(env, `/rest/v1/speaker_private?speaker_id=in.(${ids})&select=speaker_id,gender,gender_source,payout_mode`).catch(() => null),
     sb(env, `/rest/v1/speaker_mp_accounts?speaker_id=in.(${ids})&select=speaker_id`).catch(() => null),
   ]);
   let sent = 0;
@@ -1340,7 +1345,7 @@ export async function profileReminders(env, now = Date.now()) {
     if (!p || !p.email) continue;
     const extra = Array.isArray(privs) && Array.isArray(mps) ? {
       gender: privs.some((x) => x.speaker_id === s.id && x.gender && x.gender_source === "informado"),
-      mp: mps.some((x) => x.speaker_id === s.id) || s.uf === "PT" } : null;
+      mp: mps.some((x) => x.speaker_id === s.id) || s.uf === "PT" || privs.some((x) => x.speaker_id === s.id && x.payout_mode === "manual") } : null;
     const mail = reminderMail(env, s, p, missingProfile(s, (docs || []).find((d) => d.speaker_id === s.id), extra));
     // Marca antes de enviar: se a marcação falhar, não envia (nunca manda o mesmo lembrete duas vezes).
     try {
