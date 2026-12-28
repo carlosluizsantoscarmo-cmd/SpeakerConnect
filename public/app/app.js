@@ -445,7 +445,7 @@
   function speakerStatusCard() {
     var s = me || {};
     if (s.status === "approved") {
-      return '<div class="card dark"><h3>Seu perfil está publicado</h3><p class="muted small" style="margin:4px 0 12px">As empresas já encontram você no site.</p><a class="btn spot slim" href="/palestrante?id=' + e(s.id) + '">Ver minha página</a></div>' + (profileScore(s).pct < 100 ? scoreBar(s) : "") + seloCard();
+      return '<div class="card dark"><h3>Seu perfil está publicado</h3><p class="muted small" style="margin:4px 0 12px">As empresas já encontram você no site.' + (isVerified(s) ? "" : " Para aparecer primeiro na busca, veja o selo de verificado logo abaixo.") + '</p><a class="btn spot slim" href="/palestrante?id=' + e(s.id) + '">Ver minha página</a></div>' + (profileScore(s).pct < 100 ? scoreBar(s) : "") + seloCard();
     }
     if (s.status === "pending") return '<div class="card"><span class="pill warn">Em análise</span><h3 style="margin-top:10px">Recebemos seu perfil</h3><p class="muted small" style="margin:0">Nossa equipe revisa em até 2 dias úteis e avisa você por e-mail.</p></div>';
     if (s.status === "suspended") return '<div class="card"><span class="pill err">Suspenso</span><p class="muted small" style="margin:10px 0 0">Seu perfil está fora do ar. Fale com a equipe para entender o motivo.</p></div>';
@@ -467,7 +467,7 @@
         (soon ? '<button class="full spot" id="selo" type="button" style="margin-top:12px">Renovar o selo</button><div id="selomsg" role="alert"></div>' : "") + "</div>";
     }
     var ok = seloOk(s);
-    return '<div class="card"><h3>Selo de palestrante verificado</h3><p class="muted small" style="margin:4px 0 8px">Para perfis completos e conferidos pela equipe. Com o selo, você aparece primeiro na busca e ganha a marca de verificado.' + (C.verifiedPrice ? " " + e(C.verifiedPrice) + "." : "") + "</p>" + seloList(s) +
+    return '<div class="card"><h3>Selo de palestrante verificado</h3><p style="margin:6px 0 4px"><span class="pill ok">✓ Verificado</span> <span class="muted small">é assim que as empresas veem seu perfil com o selo</span></p><p class="muted small" style="margin:4px 0 8px">Para perfis completos e conferidos pela equipe. Com o selo, você aparece primeiro na busca e ganha a marca de verificado.' + (C.verifiedPrice ? " " + e(C.verifiedPrice) + "." : "") + "</p>" + seloList(s) +
       (ok ? '<button class="full spot" id="selo" type="button">Ativar o selo</button>' : '<a class="btn full" href="#/perfil">Completar meu perfil</a>') + '<div id="selomsg" role="alert"></div></div>';
   }
   // critérios do selo (o servidor confere os mesmos ao cobrar)

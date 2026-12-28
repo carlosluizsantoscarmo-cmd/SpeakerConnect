@@ -650,7 +650,7 @@ export async function buildNotice(env, request, type, id) {
     if (type === "perfil_para_analise") return [{ to: team, subject: `Perfil para aprovar: ${line(sp.public_name, 60)}`,
       text: `${sp.public_name} enviou o perfil para análise.\n${line(sp.headline, 120)}\n${[sp.city, sp.uf].filter(Boolean).join("/")}\n\nAprove ou recuse em ${site}/equipe/ (aba Palestrantes).` }];
     if (type === "perfil_aprovado") return [{ to: p.email, subject: `Seu perfil foi aprovado no ${BRAND}`,
-      text: `Olá, ${first(p.name)}!\n\nSeu perfil de palestrante foi aprovado e já aparece para as empresas.\n\nDica: perfis com foto, vídeo e o selo de verificado recebem mais pedidos.` + foot }];
+      text: `Olá, ${first(p.name)}!\n\nSeu perfil de palestrante foi aprovado e já aparece para as empresas.\n\nQuer ganhar mais destaque? Com o selo de palestrante verificado, seu perfil aparece primeiro na busca e mostra a marca de verificado para as empresas. Você vê os critérios e ativa no app, na tela Início.` + foot }];
     return [{ to: p.email, subject: `Seu perfil precisa de ajustes - ${BRAND}`,
       text: `Olá, ${first(p.name)}!\n\nRevisamos seu perfil e ele ainda não pôde ser publicado.` + (sp.review_note ? `\n\nO que ajustar: ${line(sp.review_note, 600)}` : "") +
             `\n\nFaça os ajustes no app e envie de novo para análise.` + foot }];
