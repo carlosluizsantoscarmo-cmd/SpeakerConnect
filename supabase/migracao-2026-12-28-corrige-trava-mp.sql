@@ -1,0 +1,3 @@
+-- 28/12/2026: a trava do Mercado Pago em private.guard_speakers lia public.speaker_mp_accounts direto,
+-- e o palestrante não tem permissão nessa tabela: todo envio para análise dava "Sem permissão para essa ação".
+-- Correção: usar public.mp_connected(new.id), que é security definer (versão completa aplicada como guard_speakers_mp_check_fix).
