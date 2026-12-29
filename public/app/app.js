@@ -43,6 +43,8 @@
     var m = String((err && (err.message || err.error_description || err.error)) || err || "");
     if (/invalid login/i.test(m)) return "E-mail ou senha incorretos.";
     if (/already registered|already been registered|already exists/i.test(m)) return "Este e-mail já tem cadastro. Use a opção Entrar.";
+    if (/WhatsApp já está cadastrado/i.test(m)) return m;
+    if (/database error saving new user/i.test(m)) return "Não foi possível criar a conta. Esse WhatsApp pode já estar cadastrado em outra conta: se você já tem conta, use a opção Entrar. Se precisar de ajuda, fale com a gente no WhatsApp (27) 99613-3207.";
     if (/not confirmed/i.test(m)) return "Confirme seu e-mail (veja a caixa de entrada) antes de entrar.";
     if (/password/i.test(m) && /(short|least|weak|characters)/i.test(m)) return "A senha precisa ter pelo menos 8 caracteres.";
     if (/captcha/i.test(m)) return "Não conseguimos confirmar que você não é um robô. Atualize a página e tente de novo (se usa bloqueador de anúncios, libere o speakerconnect.com.br).";

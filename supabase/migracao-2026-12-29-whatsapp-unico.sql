@@ -1,0 +1,4 @@
+-- 29/12/2026: um WhatsApp por conta. O mesmo telefone não pode ser usado em duas contas
+-- (ex.: a mesma pessoa criando conta de empresa e de palestrante). Compara os 11 últimos dígitos.
+-- private.phone_key / private.phone_taken; checagem em private.handle_new_user (cadastro) e
+-- private.guard_profiles (troca de telefone; equipe pode). Versão completa aplicada como phone_unique_across_accounts.
