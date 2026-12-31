@@ -28,5 +28,5 @@ window.SC = {
   // Tag do Google Ads (conta 579-705-4625). Conta como conversão quem chega em /obrigado. Vazio = desligado.
   googleAds: "AW-18588382651",
   // Assinatura da SpeakerConnect nos certificados (PNG transparente em /midia/). Vazio = só o nome.
-  certSignature: "/midia/assinatura-carlos.png"
+  certSignature: "/midia/assinatura-carlos-v2.png"
 };
