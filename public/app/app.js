@@ -475,7 +475,7 @@
   }
   // critérios do selo (o servidor confere os mesmos ao cobrar)
   function seloReq(s) {
-    return [[s.status === "approved", "Perfil aprovado, com documento conferido pela equipe"], [!!(s.video_url && videoOk(s.video_url)), "Vídeo de apresentação (YouTube ou Vimeo)"],
+    return [[s.status === "approved", "Perfil aprovado, com documento conferido pela equipe"],
       [!!s.invoice, "Informação sobre nota fiscal"], [!!(s.topics || "").trim(), "Lista de palestras"]];
   }
   function seloOk(s) { return seloReq(s).every(function (x) { return x[0]; }); }

@@ -210,8 +210,8 @@ test("selo: só palestrante aprovado; cobrado na conta da plataforma; vale 1 ano
   assert.equal((await t.call("/api/mp/pagar", { method: "POST", token: "a.b.carla", body: { kind: "verified", method: "pix" } })).status, 403);
   t = await setup({ seloReady: false });
   const r0 = await t.call("/api/mp/pagar", { method: "POST", token: "a.b.ana", body: { kind: "verified", method: "pix" } });
-  assert.equal(r0.status, 400, "perfil sem vídeo, nota e palestras não compra o selo");
-  assert.match((await r0.json()).error, /vídeo/);
+  assert.equal(r0.status, 400, "perfil sem nota e palestras não compra o selo");
+  assert.match((await r0.json()).error, /nota fiscal/);
   t = await setup();
   const d = await (await t.call("/api/mp/pagar", { method: "POST", token: "a.b.ana", body: { kind: "verified", ...card } })).json();
   assert.equal(d.ok, true);

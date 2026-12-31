@@ -144,8 +144,8 @@ test("selo: lembra a renovação só com 30 e 7 dias para vencer", async () => {
 
 test("convite ao selo: lista o que falta e não promete resultado", async () => {
   const { seloNudgeMail } = await import("../worker.js");
-  const m = seloNudgeMail({ SITE_URL: "https://x.test" }, { public_name: "Ana", video_url: null, invoice: "mei", topics: "A" }, { name: "Ana Souza", email: "a@x.com" });
-  assert.match(m.text, /vídeo de apresentação/);
-  assert.doesNotMatch(m.text, /nota fiscal/);
+  const m = seloNudgeMail({ SITE_URL: "https://x.test" }, { public_name: "Ana", video_url: null, invoice: null, topics: "A" }, { name: "Ana Souza", email: "a@x.com" });
+  assert.match(m.text, /nota fiscal/);
+  assert.doesNotMatch(m.text, /vídeo/);
   assert.doesNotMatch(m.text, /mais pedidos|mais contrat/i);
 });
