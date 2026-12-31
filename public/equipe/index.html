@@ -562,6 +562,8 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       li("Duração", r.duration_min ? r.duration_min + " min" : "") +
       li("Contato da empresa", [e(c.name || ""), c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + "</a>" : "", tel(c.phone)].filter(Boolean).join(" · ")) +
       li("Palestrante", [e(sp.name || r.speaker_name || ""), sp.email ? '<a href="mailto:' + e(sp.email) + '">' + e(sp.email) + "</a>" : "", tel(sp.phone)].filter(Boolean).join(" · ")) +
+      li("Origem do pedido", r.origin ? e(r.origin) : "não registrada (pedido feito antes de 31/12/2026)") +
+      li("Origem do cadastro da empresa", c.origin ? e(c.origin) : "") +
       li("Proposta enviada em", r.proposed_at ? d(r.proposed_at) : "") +
       li("Aceita em", r.accepted_at ? d(r.accepted_at) : "") +
       "</ul>" +

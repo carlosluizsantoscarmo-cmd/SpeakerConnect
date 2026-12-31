@@ -290,6 +290,7 @@
       if (ph && (ph.length < 10 || ph.length > 13)) { busy(btn, false); return fail("Confira o WhatsApp. Use o DDD."); }
       if (!$("tc").checked) { busy(btn, false); return fail("Marque o aceite dos termos para continuar."); }
       var data = { role: tipo, name: nm, phone: ph || null, terms_version: TERMS };
+      try { if (window.SCorigin && SCorigin()) data.origin = SCorigin(); } catch (z) {}
       if (tipo === "company") { data.company_name = cn; data.cnpj = cjs || null; data.city = val("ci") || null; data.uf = val("uf") || null; }
       sb.auth.signUp({ email: em, password: pw, options: { data: data, emailRedirectTo: location.origin + "/app/", captchaToken: SCCaptcha.token() } }).then(function (r) {
         busy(btn, false);
@@ -763,7 +764,8 @@
         sb.from("quotes").insert({
           company_id: user.id, speaker_id: s.id, title: title, event_date: val("dt") || null, format: fmt,
           city: fmt === "presencial" ? val("ci") : null, uf: fmt === "presencial" ? val("uf") : null,
-          audience: aud > 0 ? aud : null, duration_min: parseInt(val("du"), 10) || null, message: val("ms") || null
+          audience: aud > 0 ? aud : null, duration_min: parseInt(val("du"), 10) || null, message: val("ms") || null,
+          origin: (window.SCorigin && SCorigin()) || null
         }).select("id").single().then(function (r) {
           busy(btn, false);
           if (r.error) { logBlocked(r.error, "pedido", [title, val("ms")].join("\n")); return fail(blockedMsg(r.error, [title, val("ms")].join("\n"), true)); }
