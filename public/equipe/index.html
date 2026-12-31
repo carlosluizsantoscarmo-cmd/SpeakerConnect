@@ -550,6 +550,25 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
       "<td>" + (q.amount_cents ? brl(q.amount_cents) : "—") + (f.open ? '<div class="sub">falta ' + brl(f.open) + "</div>" : "") + "</td>" +
       '<td><span class="pill ' + f.cls + '">' + e(f.label) + "</span></td></tr>";
   }
+  // detalhes do pedido: o que a empresa escreveu, contato dela e a proposta do palestrante
+  function quoteDetail(r) {
+    var c = data.prof[r.company_id] || {}, sp = data.prof[r.speaker_id] || {};
+    var li = function (k, v) { return v ? "<li><b>" + k + ":</b> " + v + "</li>" : ""; };
+    var tel = function (ph) { var dg = String(ph || "").replace(/\D/g, ""); return dg ? e(ph) + ' <a href="https://wa.me/' + (dg.length <= 11 ? "55" : "") + dg + '" target="_blank" rel="noopener">WhatsApp</a>' : ""; };
+    return '<div style="padding:6px 4px 10px"><ul style="margin:0 0 10px;padding-left:18px;line-height:1.6">' +
+      li("Formato", r.format === "online" ? "Online" : "Presencial" + (r.city ? " em " + e([r.city, r.uf].filter(Boolean).join("/")) : "")) +
+      li("Data do evento", r.event_date ? ymd(r.event_date) : "A combinar") +
+      li("Público", r.audience ? r.audience + " pessoas" : "") +
+      li("Duração", r.duration_min ? r.duration_min + " min" : "") +
+      li("Contato da empresa", [e(c.name || ""), c.email ? '<a href="mailto:' + e(c.email) + '">' + e(c.email) + "</a>" : "", tel(c.phone)].filter(Boolean).join(" · ")) +
+      li("Palestrante", [e(sp.name || r.speaker_name || ""), sp.email ? '<a href="mailto:' + e(sp.email) + '">' + e(sp.email) + "</a>" : "", tel(sp.phone)].filter(Boolean).join(" · ")) +
+      li("Proposta enviada em", r.proposed_at ? d(r.proposed_at) : "") +
+      li("Aceita em", r.accepted_at ? d(r.accepted_at) : "") +
+      "</ul>" +
+      (r.message ? '<p style="margin:0 0 4px"><b>Mensagem da empresa</b></p><p style="margin:0 0 10px;white-space:pre-wrap">' + e(r.message) + "</p>" : "") +
+      (r.speaker_note ? '<p style="margin:0 0 4px"><b>Observação do palestrante na proposta</b></p><p style="margin:0;white-space:pre-wrap">' + e(r.speaker_note) + "</p>" : "") +
+      "</div>";
+  }
   function screenQuotes() {
     var q = data.quotes;
     var html = '<div class="bar"><h1 class="grow">Pedidos de orçamento</h1></div><div class="stats">' +
@@ -566,9 +585,17 @@ h2.mo{font:800 17px var(--f-display);font-stretch:110%;margin:22px 0 10px}
         "<td>" + e(r.company_name) + '<div class="sub">para ' + e(r.speaker_name) + "</div></td>" +
         '<td class="hide">' + (r.event_date ? r.event_date.split("-").reverse().join("/") : "A combinar") + "</td>" +
         "<td>" + (r.amount_cents ? brl(r.amount_cents) : "—") + '</td><td><span class="pill ' + st[1] + '">' + st[0] + "</span>" +
-        (["requested", "proposed", "accepted"].indexOf(r.status) > -1 ? '<div class="acts" style="margin-top:8px"><button class="ghost" data-endq="' + r.id + '">Encerrar negociação</button></div>' : "") + "</td></tr>";
+        '<div class="acts" style="margin-top:8px"><button class="ghost" data-detq="' + r.id + '">Ver detalhes</button>' +
+        (["requested", "proposed", "accepted"].indexOf(r.status) > -1 ? '<button class="ghost" data-endq="' + r.id + '">Encerrar negociação</button>' : "") + "</div></td></tr>" +
+        '<tr hidden id="qd-' + r.id + '"><td colspan="5">' + quoteDetail(r) + "</td></tr>";
     }).join("") + "</tbody></table></div>";
     main.innerHTML = html;
+    main.querySelectorAll("[data-detq]").forEach(function (b) {
+      b.onclick = function () {
+        var row = $("qd-" + b.getAttribute("data-detq")); row.hidden = !row.hidden;
+        b.textContent = row.hidden ? "Ver detalhes" : "Fechar detalhes";
+      };
+    });
     main.querySelectorAll("[data-endq]").forEach(function (b) {
       b.onclick = function () {
         var r = q.filter(function (x) { return x.id === b.getAttribute("data-endq"); })[0];
